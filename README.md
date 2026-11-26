@@ -31,7 +31,7 @@ flowchart LR
   - **Evil Twin (`EVIL TWIN!`)**: Detects unrecognized BSSIDs broadcasting a trusted SSID, encryption downgrades (such as `WPA2`/`WPA3` dropping to `OPEN`), and unexpected channel changes on trusted networks.
   - **Deauth / Disassoc Flood (`DEAUTH FLOOD!`)**: Uses a sliding 1-second ring buffer to alert whenever deauthentication or disassociation frames exceed `10 frames/sec`.
   - **Close-Range Rogue AP (`CLOSE UNKNOWN!`)**: Flags untrusted or hidden access points appearing at close physical range (`RSSI > -50 dBm`).
-- **Zero-Dependency Live Web Dashboard**: Self-hosted dark-mode web UI served directly from flash (`PROGMEM` in [`Firmware/esp2_analyzer/web_ui.h`](Firmware/esp2_analyzer/web_ui.h)) over WPA2 SoftAP (`RogueAP-Monitor` at `http://192.168.4.1`) with `800 ms` live polling, active threat cards, an RSSI-sorted AP inventory, one-click **Trust AP** whitelisting, and a 20-event Threat History Log.
+- **Zero-Dependency Live Web Dashboard**: Self-hosted dark-mode web UI served directly from flash (`PROGMEM` in [`firmware/esp2_analyzer/web_ui.h`](firmware/esp2_analyzer/web_ui.h)) over WPA2 SoftAP (`RogueAP-Monitor` at `http://192.168.4.1`) with `800 ms` live polling, active threat cards, an RSSI-sorted AP inventory, one-click **Trust AP** whitelisting, and a 20-event Threat History Log.
 - **Physical Proximity & Status UI**: Auto-probes for an SSD1306 OLED (`0x3C` or `0x3D`, running headless if omitted) with a live RSSI bar (`-90 dBm` to `-30 dBm`) and Geiger-style variable-rate LED strobing (`~2 Hz` to `~10 Hz`) to help physically locate nearby rogue transmitters.
 - **100% Passive RF Operation**: ESP32 #1 operates strictly as a passive receiver and never injects or transmits deauthentication or attack frames.
 
@@ -41,18 +41,18 @@ flowchart LR
 
 ```text
 .
-├── Firmware/
-│   ├── esp1_sniffer/
-│   │   └── esp1_sniffer.ino          # ESP32 #1 firmware: promiscuous channel-hopping sniffer & UART transmitter
-│   └── esp2_analyzer/
-│       ├── esp2_analyzer.ino         # ESP32 #2 firmware: baseline learning, detection rules, OLED/LED UI & HTTP API
-│       └── web_ui.h                  # Embedded single-page HTML/CSS/JS dashboard stored in PROGMEM
-└── Project Descriptions/
-    ├── PROJECT_DESCRIPTION.md        # Comprehensive hardware & firmware technical walkthrough
-    └── PROJECT_DESCRIPTION.html      # Standalone HTML edition of the technical walkthrough
+├── docs/
+│   ├── index.html                    # Standalone HTML edition of the technical walkthrough
+│   └── index.md                      # Comprehensive hardware & firmware technical walkthrough
+└── firmware/
+    ├── esp1_sniffer/
+    │   └── esp1_sniffer.ino          # ESP32 #1 firmware: promiscuous channel-hopping sniffer & UART transmitter
+    └── esp2_analyzer/
+        ├── esp2_analyzer.ino         # ESP32 #2 firmware: baseline learning, detection rules, OLED/LED UI & HTTP API
+        └── web_ui.h                  # Embedded single-page HTML/CSS/JS dashboard stored in PROGMEM
 ```
 
-> For a complete line-by-line walkthrough of the hardware circuit and firmware internals, see [`Project Descriptions/PROJECT_DESCRIPTION.md`](Project%20Descriptions/PROJECT_DESCRIPTION.md) or the standalone [`Project Descriptions/PROJECT_DESCRIPTION.html`](Project%20Descriptions/PROJECT_DESCRIPTION.html).
+> For a complete line-by-line walkthrough of the hardware circuit and firmware internals, see [`docs/index.md`](docs/index.md) or the standalone [`docs/index.html`](docs/index.html).
 
 ---
 
@@ -113,8 +113,8 @@ flowchart LR
 1. Install **esp32 by Espressif Systems (v3.0.0+)** in **Tools > Board > Boards Manager**.
 2. Install **ArduinoJson (v7.x)**, **Adafruit SSD1306**, and **Adafruit GFX Library** (along with its `Adafruit BusIO` dependency) from **Tools > Manage Libraries**.
 3. Under **Tools > Board**, select **ESP32 Dev Module**.
-4. Open [`Firmware/esp1_sniffer/esp1_sniffer.ino`](Firmware/esp1_sniffer/esp1_sniffer.ino), choose ESP32 #1's port (for example, `/dev/ttyUSB1`), and click **Upload**.
-5. Open [`Firmware/esp2_analyzer/esp2_analyzer.ino`](Firmware/esp2_analyzer/esp2_analyzer.ino), choose ESP32 #2's port (for example, `/dev/ttyUSB0`), and click **Upload**.
+4. Open [`firmware/esp1_sniffer/esp1_sniffer.ino`](firmware/esp1_sniffer/esp1_sniffer.ino), choose ESP32 #1's port (for example, `/dev/ttyUSB1`), and click **Upload**.
+5. Open [`firmware/esp2_analyzer/esp2_analyzer.ino`](firmware/esp2_analyzer/esp2_analyzer.ino), choose ESP32 #2's port (for example, `/dev/ttyUSB0`), and click **Upload**.
 
 ### Option B: Flashing with `arduino-cli`
 ```bash
@@ -124,12 +124,12 @@ arduino-cli core install esp32:esp32
 arduino-cli lib install "ArduinoJson" "Adafruit SSD1306" "Adafruit GFX Library"
 
 # Compile and upload ESP32 #1 (Sniffer) - adjust serial port as needed
-arduino-cli compile --fqbn esp32:esp32:esp32 Firmware/esp1_sniffer
-arduino-cli upload -p /dev/ttyUSB1 --fqbn esp32:esp32:esp32 Firmware/esp1_sniffer
+arduino-cli compile --fqbn esp32:esp32:esp32 firmware/esp1_sniffer
+arduino-cli upload -p /dev/ttyUSB1 --fqbn esp32:esp32:esp32 firmware/esp1_sniffer
 
 # Compile and upload ESP32 #2 (Analyzer & Web Dashboard) - adjust serial port as needed
-arduino-cli compile --fqbn esp32:esp32:esp32 Firmware/esp2_analyzer
-arduino-cli upload -p /dev/ttyUSB0 --fqbn esp32:esp32:esp32 Firmware/esp2_analyzer
+arduino-cli compile --fqbn esp32:esp32:esp32 firmware/esp2_analyzer
+arduino-cli upload -p /dev/ttyUSB0 --fqbn esp32:esp32:esp32 firmware/esp2_analyzer
 ```
 
 ---
