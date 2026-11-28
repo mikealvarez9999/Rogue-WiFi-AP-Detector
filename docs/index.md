@@ -6,44 +6,43 @@
 
 Instead of needing a laptop, Linux command-line tools, or an internet connection, the entire device works on its own. When a threat pops up, it alerts you in three simple ways:
 
-1. A **0.96-inch OLED screen** showing the current status, alert type, network name, and a live signal-strength bar.
-2. An **onboard LED** that blinks faster and faster like a "warmer/colder" tracker as you walk closer to a suspicious router.
+1. **External Red & Green Status LEDs** (`GPIO 18` Red for threats, `GPIO 19` Green for clear/learning) for instant at-a-glance room status.
+2. An **onboard LED (`GPIO 2`)** that blinks faster and faster like a "warmer/colder" tracker as you walk closer to a suspicious router.
 3. A **built-in Wi-Fi web page** (`RogueAP-Monitor`) that you can open on any phone or laptop browser at `http://192.168.4.1/`.
 
 ---
 
 ## 2. What It Is
 
-The project divides the work between two ESP32 DEVKIT-V1 boards wired together over a simple two-wire serial connection (`UART2` at `115200` baud). You can easily tell the two boards apart by their USB ports:
+The project divides the work between two ESP32 DEVKIT-V1 boards wired together over a simple two-wire serial connection (`UART2` at `115200` baud). Both boards use USB Type-C connectors and are distinguished by their breadboard position:
 
-* **ESP#1 (USB Type-C Connector) - The Wi-Fi RF Scanner (`esp1_sniffer`)**:
+* **ESP#1 (Right Board, USB Type-C) - The Wi-Fi RF Scanner (`esp1_sniffer`)**:
   * Turns on its Wi-Fi chip in passive listening ("sniffer") mode without connecting to any router.
   * Constantly steps through all **2.4 GHz Wi-Fi channels (1 through 13)**, spending about **`105 ms`** on each channel (scanning the full band roughly every `1.4 seconds`).
   * Watches for router announcement packets (beacons and probe responses) and forced-disconnect packets (deauthentication and disassociation frames).
   * Extracts each network's name (SSID), hardware MAC address (BSSID), channel number, signal strength (RSSI in dBm), and security type (`OPEN`, `WEP`, `WPA`, `WPA2`, or `WPA3`).
   * Skips duplicate announcements sent within `90 ms` so it does not flood the wires, packs the findings into short text lines with an error-check tag, and sends them over `UART2` to ESP#2.
 
-* **ESP#2 (Micro-USB Connector) - The Analyzer, OLED Display & Web Host (`esp2_analyzer`)**:
+* **ESP#2 (Left Board, USB Type-C) - The Analyzer, Dual-LED Status & Web Host (`esp2_analyzer`)**:
   * Reads the incoming text lines from ESP#1, checks the error-check tag, and ignores its own `RogueAP-Monitor` hotspot MAC address so it never triggers a false alarm on itself.
   * Runs an automatic **30-second Learning Mode** when powered on (or whenever you press the onboard `BOOT` button or click the re-learn button on the web page) to save a list of up to **64 trusted Wi-Fi networks** in the area.
   * After learning finishes, it checks every Wi-Fi signal against three detection rules:
     1. **Evil Twin (`EVIL TWIN!`)**: Catches a copycat hotspot using a trusted Wi-Fi name (SSID) from an unrecognized MAC address, dropping down to weaker/open security, or suddenly appearing on the wrong channel.
     2. **Deauth Flood (`DEAUTH FLOOD!`)**: Catches a Wi-Fi kick-off attack whenever more than **10 disconnect frames per second** are detected in the air.
     3. **Close Unknown Hotspot (`CLOSE UNKNOWN!`)**: Flags any unfamiliar router with a very strong signal (**stronger than `-50 dBm`**), which usually means someone plugged in a hotspot or rogue device nearby.
-  * Drives the **128x64 OLED screen**, blinks the **onboard LED (`GPIO 2`)** at a speed matching the threat's signal strength, keeps a **20-event Threat History Log**, and hosts the `RogueAP-Monitor` Wi-Fi network on **Channel 6** (`192.168.4.1`).
+  * Drives the **external Red LED (`GPIO 18`) and Green LED (`GPIO 19`)**, blinks the **onboard LED (`GPIO 2`)** at a speed matching the threat's signal strength, keeps a **20-event Threat History Log**, and hosts the `RogueAP-Monitor` Wi-Fi network on **Channel 6** (`192.168.4.1`).
 
 ### System Overview Diagram
 
 ```mermaid
 flowchart LR
-    RF["Nearby 2.4 GHz Wi-Fi Signals (Channels 1-13)"] -->|"Listens across all channels"| ESP1["ESP#1 (USB Type-C) RF Wi-Fi Scanner"]
-    ESP1 -->|"Serial TX (GPIO 17) -> RX (GPIO 16) Scan updates"| ESP2["ESP#2 (Micro-USB) Analyzer, OLED & Web Host"]
+    RF["Nearby 2.4 GHz Wi-Fi Signals (Channels 1-13)"] -->|"Listens across all channels"| ESP1["ESP#1 (Right, USB-C) RF Wi-Fi Scanner"]
+    ESP1 -->|"Serial TX (GPIO 17) -> RX (GPIO 16) Scan updates"| ESP2["ESP#2 (Left, USB-C) Analyzer, LEDs & Web Host"]
     ESP2 -->|"Serial TX (GPIO 17) -> RX (GPIO 16) Control commands"| ESP1
-    ESP2 -->|"I2C Pins (GPIO 21 SDA, GPIO 22 SCL)"| OLED["0.96 in OLED Screen"]
+    ESP2 -->|"GPIO 18 (Red) / GPIO 19 (Green)"| LEDS["Red & Green Status LEDs"]
     ESP2 -->|"Pin GPIO 2"| LED["Onboard Blinking LED"]
     BTN["Onboard BOOT Button (GPIO 0)"] -->|"Press to re-learn room (30s)"| ESP2
     CAP1["10 uF Capacitor"] -.->|"3V3 & GND (Smooths power dips)"| ESP2
-    CAP2["47 nF Capacitor"] -.->|"VCC & GND (Filters screen noise)"| OLED
     ESP2 -->|"Wi-Fi 'RogueAP-Monitor' (CH 6, 192.168.4.1)"| WEB["Phone / Laptop Browser"]
 ```
 
@@ -57,15 +56,15 @@ Phones, laptops, and smart devices are designed to automatically connect to fami
 
 * **Fake "Evil Twin" Hotspots**: Someone can set up a phone or cheap Wi-Fi board using the exact same name as your campus, office, or cafe Wi-Fi (often with no password and a stronger signal). Devices nearby may auto-connect to the fake router, letting the attacker spy on traffic or show a fake login page.
 * **Wi-Fi Kick-Off (Deauth) Attacks**: On many 2.4 GHz networks, disconnect messages are not password-protected. Small low-cost tools can blast fake "disconnect now" packets to force phones and laptops off the real router so they reconnect to an attacker's Evil Twin instead.
-* **Hidden or Unauthorized Nearby Hotspots**: Sometimes an unauthorized router or portable hotspot is plugged in close to a lab or office. Spotting an unfamiliar hotspot with a very strong signal (`> -50 dBm`) and walking around using the blinking LED or OLED signal bar helps you find where it is hidden.
+* **Hidden or Unauthorized Nearby Hotspots**: Sometimes an unauthorized router or portable hotspot is plugged in close to a lab or office. Spotting an unfamiliar hotspot with a very strong signal (`> -50 dBm`) and walking around using the Red alert LED and proximity-blinking onboard LED helps you find where it is hidden.
 
 ### 3.2 Why Use Two ESP32 Boards Instead of One?
 
 Even though a single ESP32 has Wi-Fi built in, it only has **one radio chip**. Trying to scan all 13 channels and host a web page on the same chip causes serious problems:
 
 1. **Channel Conflict**: To keep your phone connected to the web dashboard without dropping, ESP#2 must stay parked on one fixed channel (**Channel 6**). Meanwhile, ESP#1 has to jump across **Channels 1 to 13** roughly every tenth of a second to catch attacks anywhere in the 2.4 GHz band. One radio cannot stay still and channel-hop at the same time without kicking your phone off the web page.
-2. **No Missed Attacks**: While ESP#2 is busy serving web pages, building JSON data, and drawing graphics on the OLED screen, a single-chip design would miss quick bursts of deauth packets. Giving **ESP#1 (USB Type-C)** the single job of listening to the air guarantees nothing gets missed.
-3. **Works Anywhere Without Extra Gear**: Because **ESP#2 (Micro-USB)** makes its own Wi-Fi hotspot (`RogueAP-Monitor`), you do not need an external router, internet access, or a laptop running packet-capture software.
+2. **No Missed Attacks**: While ESP#2 is busy serving web pages, building JSON data, and driving status LEDs, a single-chip design would miss quick bursts of deauth packets. Giving **ESP#1 (Right Board)** the single job of listening to the air guarantees nothing gets missed.
+3. **Works Anywhere Without Extra Gear**: Because **ESP#2 (Left Board)** makes its own Wi-Fi hotspot (`RogueAP-Monitor`), you do not need an external router, internet access, or a laptop running packet-capture software.
 
 ---
 
@@ -75,29 +74,26 @@ Even though a single ESP32 has Wi-Fi built in, it only has **one radio chip**. T
 
 | Part | Details | What It Does |
 | :--- | :--- | :--- |
-| **ESP#1 (Scanner)** | ESP32 DEVKIT-V1 (**USB Type-C connector**) | Scans Wi-Fi channels 1-13 and sends packet summaries |
-| **ESP#2 (Analyzer)** | ESP32 DEVKIT-V1 (**Micro-USB connector**) | Checks for threats, runs the OLED and LED, and hosts the web page |
-| **OLED Screen** | 0.96-inch SSD1306 `128x64` I2C OLED (`0x3C` or `0x3D`) | Displays live status, threat warnings, and signal-strength bar |
-| **Capacitor 1 (`10 uF`)** | **`10 uF` capacitor** (electrolytic or ceramic, rated 6.3V or higher) | Wired across **ESP#2 `3V3` and `GND`** |
-| **Capacitor 2 (`47 nF`)** | **`47 nF` ceramic capacitor** | Wired across **OLED `VCC` and `GND`** |
-| **Wires / Breadboard** | Female-to-female or breadboard jumper wires | Connects the two ESP32 boards, OLED screen, and capacitors |
+| **ESP#1 (Scanner)** | ESP32 DEVKIT-V1 (**Right Board, USB Type-C**) | Scans Wi-Fi channels 1-13 and sends packet summaries |
+| **ESP#2 (Analyzer)** | ESP32 DEVKIT-V1 (**Left Board, USB Type-C**) | Checks for threats, drives the Red/Green LEDs, and hosts the web page |
+| **Red Status LED** | 5 mm Red LED + 220-330 ohm resistor | Lights up on `GPIO 18` (`D18`) when an active threat is detected |
+| **Green Status LED** | 5 mm Green LED + 220-330 ohm resistor | Blinks at 1 Hz during learning and stays solid ON on `GPIO 19` (`D19`) when clear |
+| **Capacitor (`10 uF`)** | **`10 uF` capacitor** (electrolytic or ceramic, rated 6.3V or higher) | Wired across **ESP#2 `3V3` and `GND`** |
+| **Wires / Breadboard** | Female-to-female or breadboard jumper wires | Connects the two ESP32 boards, Red/Green LEDs, and decoupling capacitor |
 
 ### 4.2 Circuit Pinout Table
 
 | From (Pin / Part) | To (Pin / Part) | Purpose | Notes for Building |
 | :--- | :--- | :--- | :--- |
-| **ESP#1 (USB Type-C)** `GPIO 17` (`TX2`) | **ESP#2 (Micro-USB)** `GPIO 16` (`RX2`) | Scanner -> Analyzer data line | Sends detected AP, deauth, and heartbeat updates at `115200` baud |
-| **ESP#1 (USB Type-C)** `GPIO 16` (`RX2`) | **ESP#2 (Micro-USB)** `GPIO 17` (`TX2`) | Analyzer -> Scanner command line | Sends `PING` and `RESET_STATS` commands back to ESP#1 |
-| **ESP#1 (USB Type-C)** `GND` | **ESP#2 (Micro-USB)** `GND` | Shared Ground | Both boards must share `GND` so serial signals read accurately |
-| **ESP#2 (Micro-USB)** `3V3` | **OLED** `VCC` | 3.3V Display Power | Supplies regulated 3.3V power to the OLED screen |
-| **ESP#2 (Micro-USB)** `GND` | **OLED** `GND` | Display Ground | Connects OLED ground back to ESP#2 ground |
-| **ESP#2 (Micro-USB)** `GPIO 21` (`SDA`) | **OLED** `SDA` | I2C Display Data | Carries display pixels at `400 kHz` (auto-detects `0x3C` or `0x3D`) |
-| **ESP#2 (Micro-USB)** `GPIO 22` (`SCL`) | **OLED** `SCL` | I2C Display Clock | Timing clock signal for the OLED screen |
-| **`10 uF` Capacitor** | **ESP#2 (Micro-USB)** `3V3` & `GND` | Power smoothing (decoupling) | Place right across ESP#2 `3V3` (`+`) and `GND` (`-`) pins (if using a polarized electrolytic capacitor, match `+` to `3V3` and `-`/stripe to `GND`). Acts like a small local battery reserve so Wi-Fi transmission bursts do not cause voltage dips or random reboots |
-| **`47 nF` Capacitor** | **OLED** `VCC` & `GND` | High-frequency noise filter | Place right across the OLED `VCC` and `GND` pins (non-polarized ceramic, either orientation works). Filters out fast electrical noise from the OLED's internal pixel driver so the screen stays crisp and does not interfere with the data wires |
-| **ESP#2 (Micro-USB)** `GPIO 2` | **ESP#2 Onboard LED** (built-in) | Status & distance indicator | Smooth fade while learning; quick flash every 3s when safe; blinks faster (2-10 times/sec) as you get closer to a threat |
-| **ESP#2 (Micro-USB)** `GPIO 0` | **ESP#2 Onboard `BOOT` Button** (built-in) | Re-learn trigger | Press to clear old saved networks and run a fresh 30-second baseline scan |
-| **USB Type-C / Micro-USB** (or `VIN` / `GND`) | **ESP#1** & **ESP#2** Power | 5V Power Supply | You can plug both boards into USB ports for testing, or power both from a shared 5V power bank via `VIN` and `GND` |
+| **ESP#1 (Right Board)** `GPIO 17` (`TX2`) | **ESP#2 (Left Board)** `GPIO 16` (`RX2`) | Scanner -> Analyzer data line | Sends detected AP, deauth, and heartbeat updates at `115200` baud |
+| **ESP#1 (Right Board)** `GPIO 16` (`RX2`) | **ESP#2 (Left Board)** `GPIO 17` (`TX2`) | Analyzer -> Scanner command line | Sends `PING` and `RESET_STATS` commands back to ESP#1 |
+| **ESP#1 (Right Board)** `GND` | **ESP#2 (Left Board)** `GND` | Shared Ground | Both boards must share `GND` so serial signals read accurately |
+| **ESP#2 (Left Board)** `GPIO 18` (`D18`) | **Red LED** (via 220-330 ohm resistor to `GND`) | Threat Alert Indicator | Lights up solid `HIGH` whenever an Evil Twin, Deauth Flood, or Close Unknown AP is active |
+| **ESP#2 (Left Board)** `GPIO 19` (`D19`) | **Green LED** (via 220-330 ohm resistor to `GND`) | Clear / Baseline Indicator | Blinks at 1 Hz during the 30-second baseline scan; stays solid `HIGH` when airwaves are clean; turns off on threat |
+| **`10 uF` Capacitor** | **ESP#2 (Left Board)** `3V3` & `GND` | Power smoothing (decoupling) | Place right across ESP#2 `3V3` (`+`) and `GND` (`-`) pins (if using a polarized electrolytic capacitor, match `+` to `3V3` and `-`/stripe to `GND`). Acts like a small local battery reserve so Wi-Fi transmission bursts do not cause voltage dips or random reboots |
+| **ESP#2 (Left Board)** `GPIO 2` | **ESP#2 Onboard LED** (built-in) | Status & distance indicator | Smooth fade while learning; quick flash every 3s when safe; blinks faster (2-10 times/sec) as you get closer to a threat |
+| **ESP#2 (Left Board)** `GPIO 0` | **ESP#2 Onboard `BOOT` Button** (built-in) | Re-learn trigger | Press to clear old saved networks and run a fresh 30-second baseline scan |
+| **USB Type-C** (or `VIN` / `GND`) | **ESP#1** & **ESP#2** Power | 5V Power Supply | You can plug both boards into USB ports for testing, or power both from a shared 5V power bank via `VIN` and `GND` |
 
 ### 4.3 How ESP#1 Talks to ESP#2
 
@@ -112,15 +108,13 @@ Every message sent between the two boards is a plain, readable line of text endi
 
 ## 5. Codes for Each ESP
 
-Both boards use the **ESP32 DEVKIT-V1** board target (`esp32:esp32:esp32`, or **ESP32 Dev Module** in the Arduino IDE). Before uploading to **ESP#2 (Micro-USB)**, install these three Arduino libraries from the Library Manager:
+Both boards use the **ESP32 DEVKIT-V1** board target (`esp32:esp32:esp32`, or **ESP32 Dev Module** in the Arduino IDE). Before uploading to **ESP#2 (Left Board)**, install this Arduino library from the Library Manager:
 
-1. **Adafruit GFX Library**
-2. **Adafruit SSD1306**
-3. **ArduinoJson** (version 7.x)
+1. **ArduinoJson** (version 7.x)
 
-### 5.1 ESP#1 (USB Type-C) Code: Wi-Fi RF Scanner (`esp1_sniffer/esp1_sniffer.ino`)
+### 5.1 ESP#1 (Right Board) Code: Wi-Fi RF Scanner (`esp1_sniffer/esp1_sniffer.ino`)
 
-This sketch runs on **ESP#1 (the USB Type-C board)**. It turns on Wi-Fi listening mode, hops across channels 1 through 13 every `105 ms`, captures router announcements and disconnect packets, skips rapid repeats within `90 ms`, and prints formatted lines over `Serial2` (`GPIO 16`/`17`) to ESP#2.
+This sketch runs on **ESP#1 (the Right board)**. It turns on Wi-Fi listening mode, hops across channels 1 through 13 every `105 ms`, captures router announcements and disconnect packets, skips rapid repeats within `90 ms`, and prints formatted lines over `Serial2` (`GPIO 16`/`17`) to ESP#2.
 
 ```cpp
 /*
@@ -510,43 +504,37 @@ void loop() {
 }
 ```
 
-### 5.2 ESP#2 (Micro-USB) Code: Threat Analyzer, OLED & Web Dashboard
+### 5.2 ESP#2 (Left Board) Code: Threat Analyzer, Dual-LED & Web Dashboard
 
-This firmware runs on **ESP#2 (the Micro-USB board)** and has two files inside the `esp2_analyzer/` folder: the main program (`esp2_analyzer.ino`) and the web dashboard HTML file (`web_ui.h`). It verifies messages from ESP#1, learns trusted networks for 30 seconds, spots Evil Twins, Deauth Floods, and close unknown hotspots, updates the OLED screen and blinking LED, handles the `BOOT` button (`GPIO 0`), supports typing `LIST` in the USB Serial Monitor to inspect live networks, and serves the `RogueAP-Monitor` web page.
+This firmware runs on **ESP#2 (the Left board)** and has two files inside the `esp2_analyzer/` folder: the main program (`esp2_analyzer.ino`) and the web dashboard HTML file (`web_ui.h`). It verifies messages from ESP#1, learns trusted networks for 30 seconds, spots Evil Twins, Deauth Floods, and close unknown hotspots, drives the Red (`GPIO 18`), Green (`GPIO 19`), and onboard (`GPIO 2`) LEDs, handles the `BOOT` button (`GPIO 0`), supports typing `LIST` in the USB Serial Monitor to inspect live networks, and serves the `RogueAP-Monitor` web page.
 
 #### 5.2.1 Main Analyzer Sketch (`esp2_analyzer/esp2_analyzer.ino`)
 
 ```cpp
 /*
- * ESP32 #2: Detection Engine, I2C OLED UI & SoftAP Web Dashboard
- * Target: ESP32 DEVKIT-V1 (FQBN: esp32:esp32:esp32) on /dev/ttyUSB0
+ * ESP32 #2: Detection Engine, Dual-LED Status & SoftAP Web Dashboard
+ * Target: ESP32 DEVKIT-V1 (FQBN: esp32:esp32:esp32)
  * UART2 (Serial2): RX = GPIO 16, TX = GPIO 17 -> Crossed to ESP32 #1
- * I2C OLED (SSD1306 128x64): SDA = GPIO 21, SCL = GPIO 22
+ * Status LEDs: Red (Threat) = GPIO 18 (D18), Green (Clear) = GPIO 19 (D19)
  * Onboard LED: GPIO 2
  * Onboard BOOT Button: GPIO 0 (active LOW, internal pull-up)
  */
 
 #include <Arduino.h>
-#include <Wire.h>
 #include <WiFi.h>
 #include <WebServer.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
 #include <ArduinoJson.h>
 #include "web_ui.h"
 
 // Pin definitions (do not change)
-#define UART2_RX_PIN 16
-#define UART2_TX_PIN 17
-#define UART2_BAUD   115200
+#define UART2_RX_PIN  16
+#define UART2_TX_PIN  17
+#define UART2_BAUD    115200
 
-#define OLED_SDA_PIN 21
-#define OLED_SCL_PIN 22
-#define OLED_WIDTH   128
-#define OLED_HEIGHT  64
-
-#define LED_PIN      2
-#define BOOT_BTN_PIN 0
+#define LED_PIN       2
+#define RED_LED_PIN   18
+#define GREEN_LED_PIN 19
+#define BOOT_BTN_PIN  0
 
 // SoftAP configuration
 #define SOFTAP_SSID  "RogueAP-Monitor"
@@ -616,10 +604,6 @@ struct HistoryItem {
   char detail[64];
 };
 
-static Adafruit_SSD1306 display(OLED_WIDTH, OLED_HEIGHT, &Wire, -1);
-static bool oledReady = false;
-static uint8_t oledAddr = 0;
-
 static WebServer server(80);
 static char ownSoftApMac[18] = {0};
 
@@ -650,7 +634,6 @@ static uint32_t lastUartRxMs = 0;
 static char uartBuf[240];
 static uint16_t uartPos = 0;
 
-static uint32_t lastOledMs = 0;
 static uint32_t lastHealthLogMs = 0;
 static uint32_t lastLedMs = 0;
 static bool btnLastState = HIGH;
@@ -1060,119 +1043,35 @@ static ThreatItem* getStrongestActiveThreat() {
 
 static void updateLed(uint32_t now) {
   if (learningMode) {
-    // Smooth breathing pulse during 30s baseline scan
+    // Smooth breathing pulse on onboard LED + slow 1 Hz blink on Green LED during 30s baseline scan
     uint32_t phase = now % 2000;
     uint8_t duty = (phase < 1000)
                      ? (uint8_t)((phase * 255) / 1000)
                      : (uint8_t)(((2000 - phase) * 255) / 1000);
     ledcWrite(LED_PIN, duty);
+    digitalWrite(GREEN_LED_PIN, ((now / 500) % 2) == 0 ? HIGH : LOW);
+    digitalWrite(RED_LED_PIN, LOW);
     return;
   }
 
   ThreatItem* threat = getStrongestActiveThreat();
   if (!threat) {
-    // Clean environment: brief heartbeat blip every 3 seconds
+    // Clean environment: solid Green LED, Red LED off, onboard heartbeat blip every 3s
     uint32_t mod = now % 3000;
     ledcWrite(LED_PIN, (mod < 60) ? 140 : 0);
+    digitalWrite(GREEN_LED_PIN, HIGH);
+    digitalWrite(RED_LED_PIN, LOW);
     return;
   }
 
-  // Variable-rate proximity blink: ~2 Hz at -75 dBm up to ~10 Hz strobe above -45 dBm
+  // Threat active: solid Red LED on D18, Green LED off, onboard LED proximity strobe
+  digitalWrite(GREEN_LED_PIN, LOW);
+  digitalWrite(RED_LED_PIN, HIGH);
   int rssi = constrain((int)threat->rssi, -80, -40);
   uint32_t halfPeriodMs = (uint32_t)map(rssi, -75, -45, 250, 50);
   halfPeriodMs = constrain(halfPeriodMs, 50, 250);
   bool on = ((now / halfPeriodMs) % 2) == 0;
   ledcWrite(LED_PIN, on ? 255 : 0);
-}
-
-static void updateOled(uint32_t now) {
-  if (!oledReady) return;
-  display.clearDisplay();
-  display.setTextWrap(false);
-  display.setTextColor(SSD1306_WHITE);
-
-  if (learningMode) {
-    uint32_t elapsed = elapsedMs(now, learnStartMs);
-    uint32_t rem = (elapsed < BASELINE_DURATION_MS) ? ((BASELINE_DURATION_MS - elapsed + 999) / 1000) : 0;
-
-    display.setTextSize(2);
-    display.setCursor(0, 0);
-    display.print("SCAN BASE");
-
-    display.setCursor(0, 19);
-    display.printf("LEFT: %2lus", (unsigned long)rem);
-
-    display.setCursor(0, 38);
-    display.printf("APs: %2u", baselineCount);
-
-    int barW = (int)((min(elapsed, (uint32_t)BASELINE_DURATION_MS) * 124) / BASELINE_DURATION_MS);
-    display.drawRect(0, 56, 128, 8, SSD1306_WHITE);
-    display.fillRect(2, 58, barW, 4, SSD1306_WHITE);
-    display.display();
-    return;
-  }
-
-  ThreatItem* threat = getStrongestActiveThreat();
-  if (threat) {
-    // Threat Alert View (large text for 0.96" OLED)
-    const char* shortType = "THREAT!";
-    if (strcmp(threat->type, "EVIL TWIN!") == 0) shortType = "EVIL TWIN!";
-    else if (strcmp(threat->type, "DEAUTH FLOOD!") == 0) shortType = "DEAUTH FLD";
-    else if (strcmp(threat->type, "CLOSE UNKNOWN!") == 0) shortType = "CLOSE AP!";
-
-    display.fillRect(0, 0, 128, 18, SSD1306_WHITE);
-    display.setTextColor(SSD1306_BLACK);
-    display.setTextSize(2);
-    display.setCursor(4, 2);
-    display.print(shortType);
-
-    display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 20);
-    // Alternate between SSID and BSSID tail every 2.5s so both are large and legible
-    if (((now / 2500) % 2) == 0) {
-      display.printf("%.10s", strlen(threat->ssid) ? threat->ssid : "<HIDDEN>");
-    } else {
-      const char* mac = threat->bssid;
-      display.printf("..%s", (strlen(mac) >= 8) ? (mac + strlen(mac) - 8) : mac);
-    }
-
-    display.setCursor(0, 38);
-    display.printf("C%02u %4ddBm", threat->ch, threat->rssi);
-
-    // Live RSSI direction-finding bar (-90 dBm to -30 dBm)
-    int pct = constrain(map((int)threat->rssi, -90, -30, 0, 124), 0, 124);
-    display.drawRect(0, 56, 128, 8, SSD1306_WHITE);
-    display.fillRect(2, 58, pct, 4, SSD1306_WHITE);
-    display.display();
-    return;
-  }
-
-  // Normal Monitoring View (large text for 0.96" OLED)
-  int visCount = 0;
-  int trustCount = 0;
-  for (int i = 0; i < MAX_VISIBLE_APS; i++) {
-    if (visibleAps[i].used) {
-      visCount++;
-      if (visibleAps[i].status == 1) trustCount++;
-    }
-  }
-  bool uartOk = (lastUartRxMs != 0) && (elapsedMs(now, lastUartRxMs) < 3500);
-  bool hbDot = ((now / 500) % 2) == 0;
-
-  display.setTextSize(2);
-  display.setCursor(0, 0);
-  display.print(uartOk ? "CLEAN" : "UART LOST");
-  if (uartOk && hbDot) {
-    display.fillCircle(120, 7, 5, SSD1306_WHITE);
-  }
-  display.drawLine(0, 18, 127, 18, SSD1306_WHITE);
-
-  display.setCursor(0, 23);
-  display.printf("AP:%2d T:%2d", visCount, trustCount);
-
-  display.setCursor(0, 44);
-  display.printf("CH:%02u D:%u", snifferCh, computeDeauthRate(now));
-  display.display();
 }
 
 static void handleRoot() {
@@ -1277,17 +1176,16 @@ static void handleApiTrust() {
   server.send(200, "application/json", "{\"ok\":true}");
 }
 
-static bool probeI2cAddress(uint8_t addr) {
-  Wire.beginTransmission(addr);
-  return Wire.endTransmission() == 0;
-}
-
 void setup() {
   Serial.begin(115200);
   delay(300);
-  Serial.println("\n=== ESP32 #2: Analyzer, OLED & Dashboard Booting ===");
+  Serial.println("\n=== ESP32 #2: Analyzer, Dual-LED & Dashboard Booting ===");
 
   pinMode(BOOT_BTN_PIN, INPUT_PULLUP);
+  pinMode(RED_LED_PIN, OUTPUT);
+  pinMode(GREEN_LED_PIN, OUTPUT);
+  digitalWrite(RED_LED_PIN, LOW);
+  digitalWrite(GREEN_LED_PIN, LOW);
   ledcAttach(LED_PIN, 5000, 8);
   ledcWrite(LED_PIN, 0);
 
@@ -1296,33 +1194,8 @@ void setup() {
   Serial2.begin(UART2_BAUD, SERIAL_8N1, UART2_RX_PIN, UART2_TX_PIN);
   Serial.printf("[UART2] Initialized @ %d baud (RX=%d, TX=%d)\n",
                 UART2_BAUD, UART2_RX_PIN, UART2_TX_PIN);
-
-  // I2C OLED auto-probe (0x3C first, fallback 0x3D)
-  Wire.begin(OLED_SDA_PIN, OLED_SCL_PIN);
-  Wire.setClock(400000);
-  if (probeI2cAddress(0x3C)) {
-    oledAddr = 0x3C;
-  } else if (probeI2cAddress(0x3D)) {
-    oledAddr = 0x3D;
-  }
-
-  if (oledAddr != 0) {
-    Serial.printf("[OLED] Detected SSD1306 at I2C address 0x%02X (SDA=%d, SCL=%d)\n",
-                  oledAddr, OLED_SDA_PIN, OLED_SCL_PIN);
-    if (display.begin(SSD1306_SWITCHCAPVCC, oledAddr)) {
-      oledReady = true;
-      display.clearDisplay();
-      display.setTextColor(SSD1306_WHITE);
-      display.setTextSize(1);
-      display.setCursor(0, 24);
-      display.println("RogueAP Monitor Init");
-      display.display();
-    } else {
-      Serial.println("[OLED] SSD1306 allocation failed!");
-    }
-  } else {
-    Serial.println("[OLED] No I2C OLED found at 0x3C or 0x3D!");
-  }
+  Serial.printf("[LED] Red (Threat)=GPIO %d, Green (Clear)=GPIO %d\n",
+                RED_LED_PIN, GREEN_LED_PIN);
 
   // Start SoftAP on fixed Channel 6
   WiFi.persistent(false);
@@ -1384,11 +1257,6 @@ void loop() {
 
   pruneAndExpire(now);
   updateLed(now);
-
-  if (elapsedMs(now, lastOledMs) >= 220) {
-    lastOledMs = now;
-    updateOled(now);
-  }
 
   if (elapsedMs(now, lastHealthLogMs) >= 2000) {
     lastHealthLogMs = now;
@@ -1587,98 +1455,31 @@ setInterval(poll,800);
 
 ---
 
-## 6. What You See on the I2C OLED
+## 6. Status LEDs & Onboard Indicators
 
-The small 0.96-inch OLED (`128x64` pixels) gives you instant feedback without needing to pull out your phone. When you first power on ESP#2, it briefly flashes `RogueAP Monitor Init` while setting up Wi-Fi and the serial link. After that, the screen refreshes roughly 4 to 5 times every second (every `220 ms`) using large `2x` text so you can read it easily from arm's length.
+ESP#2 uses two external status LEDs (**Red on `GPIO 18`** and **Green on `GPIO 19`**) alongside the **onboard blue LED (`GPIO 2`)** to give you instant room-level feedback without needing to open your phone.
 
-Depending on what is happening, the OLED automatically switches between **three screens**:
+### 6.1 LED Behavior by System State
 
-### 6.1 Screen 1: Learning Mode Screen (First 30 Seconds)
+| System State | Green LED (`GPIO 19` / `D19`) | Red LED (`GPIO 18` / `D18`) | Onboard Blue LED (`GPIO 2`) |
+| :--- | :--- | :--- | :--- |
+| **Learning Mode (First 30s)** | Blinks at `1 Hz` (500 ms ON / 500 ms OFF) | OFF | Smooth breathing fade (2s cycle) |
+| **Clean Monitoring** | **Solid ON** | OFF | Brief heartbeat blip every 3s |
+| **Active Threat Detected** | OFF | **Solid ON** | Proximity strobe (2 Hz at `-75 dBm` up to 10 Hz above `-45 dBm`) |
 
-When ESP#2 turns on (or whenever you press the `BOOT` button or click Re-Learn on the web page), the OLED displays:
+### 6.2 What Triggers the Red Threat LED
 
-```text
-SCAN BASE
-LEFT: 24s
-APs:   7
-[##########......]
-```
+* **Evil Twin (`EVIL TWIN!`)**: A copycat hotspot broadcasts a trusted Wi-Fi name (SSID) from an unrecognized MAC address, drops down to weaker/open security, or jumps to an unexpected channel.
+* **Deauth Flood (`DEAUTH FLOOD!`)**: More than `10` forced-disconnect frames per second are detected in the air.
+* **Close Unknown Hotspot (`CLOSE UNKNOWN!`)**: An unfamiliar Wi-Fi hotspot appears nearby with a strong signal (`RSSI > -50 dBm`).
 
-* **`SCAN BASE`**: Short for **"Scanning Baseline."** This tells you the detector is busy learning the normal Wi-Fi routers in your current room.
-* **`LEFT: XXs`**: A countdown timer showing how many seconds are left in the 30-second learning scan (`30s` down to `0s`).
-* **`APs: XX`**: The number of unique Wi-Fi routers (Access Points) saved into the trusted list so far (up to `64`; hidden networks without a visible name are skipped during baseline learning).
-* **Bottom Progress Bar**: Fills steadily from left to right as the 30-second scan finishes.
-
-### 6.2 Screen 2: Normal Monitoring Screen (When Airwaves Are Safe)
-
-Once learning finishes and no attacks are detected, the OLED switches to the everyday monitoring screen:
-
-```text
-CLEAN          (o)
-------------------
-AP: 9 T: 7
-CH:06 D:0
-```
-
-Here is what every label and symbol on this screen means:
-
-* **`CLEAN`** (or **`UART LOST`**):
-  * **`CLEAN`** means the airwaves look safe right now (no Evil Twin, no Deauth Flood, and no suspiciously close unknown hotspot).
-  * **`UART LOST`** replaces `CLEAN` if ESP#2 has not heard a valid message from ESP#1 for `3.5 seconds` (for example, if a wire between `GPIO 16` and `GPIO 17` came loose or ESP#1 is unpowered).
-* **Blinking Dot `(o)` (top-right corner)**: Flashes on and off every `0.5 seconds` while ESP#1 is connected. Think of it as a "live heartbeat" showing that the screen is alive and receiving fresh scan data.
-* **`AP`** (for example, `AP: 9`): Stands for **Access Points (Visible Routers)**. It counts how many Wi-Fi routers ESP#1 heard nearby within the last 8 seconds.
-* **`T`** (for example, `T: 7`): Stands for **Trusted**. It counts how many of those currently visible routers (`AP`) match your trusted baseline list (or were manually approved with the `Trust AP` button). For example, `AP: 9 T: 7` means 9 routers are currently in range: 7 are trusted routers from your room, and 2 are ordinary neighbor routers far enough away not to trigger an alert.
-* **`CH`** (for example, `CH:06`): Stands for **Wi-Fi Channel** (`01` to `13`). It shows which 2.4 GHz channel **ESP#1** reported in its latest heartbeat as it sweeps through all 13 channels.
-* **`D`** (for example, `D:0`): Stands for **Deauth Rate (Disconnect Packets per Second)**. It shows how many forced-disconnect packets were spotted in the last 1 second. Normally this stays at `0` (or occasionally `1` or `2` during normal device disconnects); if it jumps above `10`, the screen immediately switches to the Threat Alert screen.
-
-### 6.3 Screen 3: Threat Alert Screen (When an Attack Happens)
-
-As soon as an attack or rogue hotspot is spotted, the OLED switches to a high-contrast alert screen (if multiple threats happen together, it automatically shows the one with the strongest signal):
-
-```text
-[  EVIL TWIN!   ]
-CampusWiFi
-C06  -42dBm
-[############....]
-```
-
-* **Top White Highlight Banner** (dark letters on a bright white bar so you notice it right away):
-  * **`EVIL TWIN!`**: A copycat hotspot is pretending to be one of your trusted Wi-Fi names (using an unrecognized MAC address, weaker/open password security, or a sudden channel change).
-  * **`DEAUTH FLD`**: Short for **"Deauth Flood"** (shortened to fit neatly on the screen). More than 10 disconnect packets per second are flooding the air.
-  * **`CLOSE AP!`**: Short for **"Close Unknown AP."** An unfamiliar Wi-Fi hotspot with a very strong signal (`stronger than -50 dBm`) appeared close by.
-* **Second Line (Flips Every 2.5 Seconds Between Name & MAC)**: Because the small OLED cannot fit both a full Wi-Fi name and a MAC address at once in large letters, this line alternates every `2.5 seconds` between:
-  * **Wi-Fi Name (SSID)**: The first 10 characters of the network name (`<HIDDEN>` if hidden, or `802.11 MGM` during a deauth flood), and
-  * **`..XX:XX:XX`**: The **last 3 pairs of hex digits (last 8 characters) of the device's MAC address (`BSSID`)**, with `..` in front to show the beginning was trimmed so you can identify the exact rogue hardware.
-* **`CXX -YYdBm` (Third Line, for example `C06 -42dBm`)**:
-  * **`C`** + channel number (e.g., `C06`): Short for **Channel** (`01` to `13`), telling you which Wi-Fi channel the threat is using.
-  * **`-YYdBm`** (e.g., `-42dBm`): Live **signal strength (RSSI)** measured in `dBm`. Remember that because `dBm` values are negative, **numbers closer to `0` mean a stronger signal and a physically closer device** (`-80 dBm` is weak/far away, `-60 dBm` is medium range, and `-40 dBm` or `-35 dBm` means the transmitter is right next to you).
-* **Bottom Signal Tracker Bar**: A live "warmer/colder" meter spanning `-90 dBm` (empty bar, far away) to `-30 dBm` (full bar, right beside you). Walking around while watching this bar fill up (alongside the faster-blinking LED) helps you pinpoint where a hidden hotspot is located.
-
-### 6.4 Quick Cheat-Sheet of OLED Labels
-
-| Label on Screen | What It Means |
-| :--- | :--- |
-| `SCAN BASE` | Scanning Baseline (first 30 seconds memorizing normal routers) |
-| `LEFT: XXs` | Seconds remaining before learning mode finishes |
-| `APs: XX` | Total trusted routers saved to the baseline list so far |
-| `CLEAN` | Monitoring normally; no active threats right now |
-| `UART LOST` | No data from ESP#1 for 3.5s (check the `GPIO 16`/`17` wires or ESP#1 power) |
-| Blinking dot `(o)` | Live heartbeat confirming ESP#1 is sending updates and screen is updating |
-| `AP` | Visible Access Points (total Wi-Fi routers heard in the last 8 seconds) |
-| `T` | Trusted routers among the visible `AP` count |
-| `CH` / `C` | Current 2.4 GHz Wi-Fi channel (`01` to `13`) |
-| `D` | Deauth rate (disconnect packets seen in the last 1 second) |
-| `EVIL TWIN!` | Alert: fake router copying a trusted Wi-Fi name, dropping security, or jumping channels |
-| `DEAUTH FLD` | Alert: Deauth Flood (more than 10 disconnect packets/second) |
-| `CLOSE AP!` | Alert: unfamiliar Wi-Fi hotspot transmitting very close by (`> -50 dBm`) |
-| `..XX:XX:XX` | Last 8 characters of the suspicious router's MAC address (`BSSID`) |
-| `-YYdBm` | Signal strength (closer to `0` means stronger and physically closer) |
+Once a rogue hotspot disappears for `4 seconds` (or a deauth flood stops for `5 seconds`), the Red LED turns OFF and the Green LED returns to solid ON automatically. You can also inspect the exact SSID, BSSID, channel, and RSSI on the `RogueAP-Monitor` web dashboard (`http://192.168.4.1/`) or by typing `LIST` in the USB Serial Monitor at `115200` baud.
 
 ---
 
 ## 7. Web Interface Description
 
-**ESP#2 (Micro-USB)** creates its own Wi-Fi network and serves a complete dark-themed web dashboard stored right inside its flash memory. Because everything (HTML, CSS, and JavaScript) lives directly on the ESP32, the web interface loads quickly with zero internet connection needed.
+**ESP#2 (Left Board)** creates its own Wi-Fi network and serves a complete dark-themed web dashboard stored right inside its flash memory. Because everything (HTML, CSS, and JavaScript) lives directly on the ESP32, the web interface loads quickly with zero internet connection needed.
 
 ### 7.1 How to Connect
 
@@ -1728,6 +1529,6 @@ Connect your phone, tablet, or laptop to `RogueAP-Monitor`, open any web browser
 
 ## 8. Conclusion
 
-**RogueAP Monitor** is a practical, beginner-friendly yet genuinely capable Wi-Fi security project built with affordable off-the-shelf hardware. By splitting the work across **ESP#1 (USB Type-C)** for nonstop 13-channel scanning and **ESP#2 (Micro-USB)** for threat analysis, OLED display output, proximity LED blinking, and hosting the `RogueAP-Monitor` web dashboard, the project avoids the wireless drops and missed packets that happen when trying to squeeze everything onto a single ESP32.
+**RogueAP Monitor** is a practical, beginner-friendly yet genuinely capable Wi-Fi security project built with affordable off-the-shelf hardware. By splitting the work across **ESP#1 (Right Board)** for nonstop 13-channel scanning and **ESP#2 (Left Board)** for threat analysis, Red/Green status LED output, proximity LED blinking, and hosting the `RogueAP-Monitor` web dashboard, the project avoids the wireless drops and missed packets that happen when trying to squeeze everything onto a single ESP32.
 
-Adding the **`10 uF` capacitor** across ESP#2 `3V3` and `GND` and the **`47 nF` capacitor** across the OLED `VCC` and `GND` keeps power stable and screen communication clean even during busy Wi-Fi activity. Together, the OLED screen, faster-blinking proximity LED, and offline browser dashboard make it easy for any student to understand, demonstrate, and expand. Possible next steps for extending this project include saving the trusted Wi-Fi list in permanent flash memory so it survives power loss, adding a small buzzer for sound alerts, or logging captured alerts to a microSD card.
+Adding the **`10 uF` capacitor** across ESP#2 `3V3` and `GND` keeps power stable even during busy Wi-Fi activity. Together, the Red/Green status LEDs, faster-blinking proximity LED, and offline browser dashboard make it easy for any student to understand, demonstrate, and expand. Possible next steps for extending this project include saving the trusted Wi-Fi list in permanent flash memory so it survives power loss, adding a small buzzer for sound alerts, or logging captured alerts to a microSD card.

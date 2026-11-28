@@ -1,33 +1,27 @@
 /*
- * ESP32 #2: Detection Engine, I2C OLED UI & SoftAP Web Dashboard
- * Target: ESP32 DEVKIT-V1 (FQBN: esp32:esp32:esp32) on /dev/ttyUSB0
+ * ESP32 #2: Detection Engine, Dual-LED Status & SoftAP Web Dashboard
+ * Target: ESP32 DEVKIT-V1 (FQBN: esp32:esp32:esp32)
  * UART2 (Serial2): RX = GPIO 16, TX = GPIO 17 -> Crossed to ESP32 #1
- * I2C OLED (SSD1306 128x64): SDA = GPIO 21, SCL = GPIO 22
+ * Status LEDs: Red (Threat) = GPIO 18 (D18), Green (Clear) = GPIO 19 (D19)
  * Onboard LED: GPIO 2
  * Onboard BOOT Button: GPIO 0 (active LOW, internal pull-up)
  */
 
 #include <Arduino.h>
-#include <Wire.h>
 #include <WiFi.h>
 #include <WebServer.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
 #include <ArduinoJson.h>
 #include "web_ui.h"
 
 // Pin definitions (do not change)
-#define UART2_RX_PIN 16
-#define UART2_TX_PIN 17
-#define UART2_BAUD   115200
+#define UART2_RX_PIN  16
+#define UART2_TX_PIN  17
+#define UART2_BAUD    115200
 
-#define OLED_SDA_PIN 21
-#define OLED_SCL_PIN 22
-#define OLED_WIDTH   128
-#define OLED_HEIGHT  64
-
-#define LED_PIN      2
-#define BOOT_BTN_PIN 0
+#define LED_PIN       2
+#define RED_LED_PIN   18
+#define GREEN_LED_PIN 19
+#define BOOT_BTN_PIN  0
 
 // SoftAP configuration
 #define SOFTAP_SSID  "RogueAP-Monitor"
@@ -97,10 +91,6 @@ struct HistoryItem {
   char detail[64];
 };
 
-static Adafruit_SSD1306 display(OLED_WIDTH, OLED_HEIGHT, &Wire, -1);
-static bool oledReady = false;
-static uint8_t oledAddr = 0;
-
 static WebServer server(80);
 static char ownSoftApMac[18] = {0};
 
@@ -131,7 +121,6 @@ static uint32_t lastUartRxMs = 0;
 static char uartBuf[240];
 static uint16_t uartPos = 0;
 
-static uint32_t lastOledMs = 0;
 static uint32_t lastHealthLogMs = 0;
 static uint32_t lastLedMs = 0;
 static bool btnLastState = HIGH;
@@ -541,119 +530,35 @@ static ThreatItem* getStrongestActiveThreat() {
 
 static void updateLed(uint32_t now) {
   if (learningMode) {
-    // Smooth breathing pulse during 30s baseline scan
+    // Smooth breathing pulse on onboard LED + slow 1 Hz blink on Green LED during 30s baseline scan
     uint32_t phase = now % 2000;
     uint8_t duty = (phase < 1000)
                      ? (uint8_t)((phase * 255) / 1000)
                      : (uint8_t)(((2000 - phase) * 255) / 1000);
     ledcWrite(LED_PIN, duty);
+    digitalWrite(GREEN_LED_PIN, ((now / 500) % 2) == 0 ? HIGH : LOW);
+    digitalWrite(RED_LED_PIN, LOW);
     return;
   }
 
   ThreatItem* threat = getStrongestActiveThreat();
   if (!threat) {
-    // Clean environment: brief heartbeat blip every 3 seconds
+    // Clean environment: solid Green LED, Red LED off, onboard heartbeat blip every 3s
     uint32_t mod = now % 3000;
     ledcWrite(LED_PIN, (mod < 60) ? 140 : 0);
+    digitalWrite(GREEN_LED_PIN, HIGH);
+    digitalWrite(RED_LED_PIN, LOW);
     return;
   }
 
-  // Variable-rate proximity blink: ~2 Hz at -75 dBm up to ~10 Hz strobe above -45 dBm
+  // Threat active: solid Red LED on D18, Green LED off, onboard LED proximity strobe
+  digitalWrite(GREEN_LED_PIN, LOW);
+  digitalWrite(RED_LED_PIN, HIGH);
   int rssi = constrain((int)threat->rssi, -80, -40);
   uint32_t halfPeriodMs = (uint32_t)map(rssi, -75, -45, 250, 50);
   halfPeriodMs = constrain(halfPeriodMs, 50, 250);
   bool on = ((now / halfPeriodMs) % 2) == 0;
   ledcWrite(LED_PIN, on ? 255 : 0);
-}
-
-static void updateOled(uint32_t now) {
-  if (!oledReady) return;
-  display.clearDisplay();
-  display.setTextWrap(false);
-  display.setTextColor(SSD1306_WHITE);
-
-  if (learningMode) {
-    uint32_t elapsed = elapsedMs(now, learnStartMs);
-    uint32_t rem = (elapsed < BASELINE_DURATION_MS) ? ((BASELINE_DURATION_MS - elapsed + 999) / 1000) : 0;
-
-    display.setTextSize(2);
-    display.setCursor(0, 0);
-    display.print("SCAN BASE");
-
-    display.setCursor(0, 19);
-    display.printf("LEFT: %2lus", (unsigned long)rem);
-
-    display.setCursor(0, 38);
-    display.printf("APs: %2u", baselineCount);
-
-    int barW = (int)((min(elapsed, (uint32_t)BASELINE_DURATION_MS) * 124) / BASELINE_DURATION_MS);
-    display.drawRect(0, 56, 128, 8, SSD1306_WHITE);
-    display.fillRect(2, 58, barW, 4, SSD1306_WHITE);
-    display.display();
-    return;
-  }
-
-  ThreatItem* threat = getStrongestActiveThreat();
-  if (threat) {
-    // Threat Alert View (large text for 0.96" OLED)
-    const char* shortType = "THREAT!";
-    if (strcmp(threat->type, "EVIL TWIN!") == 0) shortType = "EVIL TWIN!";
-    else if (strcmp(threat->type, "DEAUTH FLOOD!") == 0) shortType = "DEAUTH FLD";
-    else if (strcmp(threat->type, "CLOSE UNKNOWN!") == 0) shortType = "CLOSE AP!";
-
-    display.fillRect(0, 0, 128, 18, SSD1306_WHITE);
-    display.setTextColor(SSD1306_BLACK);
-    display.setTextSize(2);
-    display.setCursor(4, 2);
-    display.print(shortType);
-
-    display.setTextColor(SSD1306_WHITE);
-    display.setCursor(0, 20);
-    // Alternate between SSID and BSSID tail every 2.5s so both are large and legible
-    if (((now / 2500) % 2) == 0) {
-      display.printf("%.10s", strlen(threat->ssid) ? threat->ssid : "<HIDDEN>");
-    } else {
-      const char* mac = threat->bssid;
-      display.printf("..%s", (strlen(mac) >= 8) ? (mac + strlen(mac) - 8) : mac);
-    }
-
-    display.setCursor(0, 38);
-    display.printf("C%02u %4ddBm", threat->ch, threat->rssi);
-
-    // Live RSSI direction-finding bar (-90 dBm to -30 dBm)
-    int pct = constrain(map((int)threat->rssi, -90, -30, 0, 124), 0, 124);
-    display.drawRect(0, 56, 128, 8, SSD1306_WHITE);
-    display.fillRect(2, 58, pct, 4, SSD1306_WHITE);
-    display.display();
-    return;
-  }
-
-  // Normal Monitoring View (large text for 0.96" OLED)
-  int visCount = 0;
-  int trustCount = 0;
-  for (int i = 0; i < MAX_VISIBLE_APS; i++) {
-    if (visibleAps[i].used) {
-      visCount++;
-      if (visibleAps[i].status == 1) trustCount++;
-    }
-  }
-  bool uartOk = (lastUartRxMs != 0) && (elapsedMs(now, lastUartRxMs) < 3500);
-  bool hbDot = ((now / 500) % 2) == 0;
-
-  display.setTextSize(2);
-  display.setCursor(0, 0);
-  display.print(uartOk ? "CLEAN" : "UART LOST");
-  if (uartOk && hbDot) {
-    display.fillCircle(120, 7, 5, SSD1306_WHITE);
-  }
-  display.drawLine(0, 18, 127, 18, SSD1306_WHITE);
-
-  display.setCursor(0, 23);
-  display.printf("AP:%2d T:%2d", visCount, trustCount);
-
-  display.setCursor(0, 44);
-  display.printf("CH:%02u D:%u", snifferCh, computeDeauthRate(now));
-  display.display();
 }
 
 static void handleRoot() {
@@ -758,17 +663,16 @@ static void handleApiTrust() {
   server.send(200, "application/json", "{\"ok\":true}");
 }
 
-static bool probeI2cAddress(uint8_t addr) {
-  Wire.beginTransmission(addr);
-  return Wire.endTransmission() == 0;
-}
-
 void setup() {
   Serial.begin(115200);
   delay(300);
-  Serial.println("\n=== ESP32 #2: Analyzer, OLED & Dashboard Booting ===");
+  Serial.println("\n=== ESP32 #2: Analyzer, Dual-LED & Dashboard Booting ===");
 
   pinMode(BOOT_BTN_PIN, INPUT_PULLUP);
+  pinMode(RED_LED_PIN, OUTPUT);
+  pinMode(GREEN_LED_PIN, OUTPUT);
+  digitalWrite(RED_LED_PIN, LOW);
+  digitalWrite(GREEN_LED_PIN, LOW);
   ledcAttach(LED_PIN, 5000, 8);
   ledcWrite(LED_PIN, 0);
 
@@ -777,33 +681,8 @@ void setup() {
   Serial2.begin(UART2_BAUD, SERIAL_8N1, UART2_RX_PIN, UART2_TX_PIN);
   Serial.printf("[UART2] Initialized @ %d baud (RX=%d, TX=%d)\n",
                 UART2_BAUD, UART2_RX_PIN, UART2_TX_PIN);
-
-  // I2C OLED auto-probe (0x3C first, fallback 0x3D)
-  Wire.begin(OLED_SDA_PIN, OLED_SCL_PIN);
-  Wire.setClock(400000);
-  if (probeI2cAddress(0x3C)) {
-    oledAddr = 0x3C;
-  } else if (probeI2cAddress(0x3D)) {
-    oledAddr = 0x3D;
-  }
-
-  if (oledAddr != 0) {
-    Serial.printf("[OLED] Detected SSD1306 at I2C address 0x%02X (SDA=%d, SCL=%d)\n",
-                  oledAddr, OLED_SDA_PIN, OLED_SCL_PIN);
-    if (display.begin(SSD1306_SWITCHCAPVCC, oledAddr)) {
-      oledReady = true;
-      display.clearDisplay();
-      display.setTextColor(SSD1306_WHITE);
-      display.setTextSize(1);
-      display.setCursor(0, 24);
-      display.println("RogueAP Monitor Init");
-      display.display();
-    } else {
-      Serial.println("[OLED] SSD1306 allocation failed!");
-    }
-  } else {
-    Serial.println("[OLED] No I2C OLED found at 0x3C or 0x3D!");
-  }
+  Serial.printf("[LED] Red (Threat)=GPIO %d, Green (Clear)=GPIO %d\n",
+                RED_LED_PIN, GREEN_LED_PIN);
 
   // Start SoftAP on fixed Channel 6
   WiFi.persistent(false);
@@ -865,11 +744,6 @@ void loop() {
 
   pruneAndExpire(now);
   updateLed(now);
-
-  if (elapsedMs(now, lastOledMs) >= 220) {
-    lastOledMs = now;
-    updateOled(now);
-  }
 
   if (elapsedMs(now, lastHealthLogMs) >= 2000) {
     lastHealthLogMs = now;

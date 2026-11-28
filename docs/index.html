@@ -336,15 +336,15 @@ table tbody tr:nth-child(even) td {
 <p><strong>RogueAP Monitor</strong> is a pocket-sized Wi-Fi security scanner built using two ESP32 boards. It listens to nearby 2.4 GHz Wi-Fi traffic, learns which wireless routers normally belong in the room, and warns you right away if a fake hotspot appears or if someone tries to knock devices off the network.</p>
 <p>Instead of needing a laptop, Linux command-line tools, or an internet connection, the entire device works on its own. When a threat pops up, it alerts you in three simple ways:</p>
 <ol>
-<li>A <strong>0.96-inch OLED screen</strong> showing the current status, alert type, network name, and a live signal-strength bar.</li>
-<li>An <strong>onboard LED</strong> that blinks faster and faster like a "warmer/colder" tracker as you walk closer to a suspicious router.</li>
+<li><strong>External Red &amp; Green Status LEDs</strong> (<code>GPIO 18</code> Red for threats, <code>GPIO 19</code> Green for clear/learning) for instant at-a-glance room status.</li>
+<li>An <strong>onboard LED (<code>GPIO 2</code>)</strong> that blinks faster and faster like a "warmer/colder" tracker as you walk closer to a suspicious router.</li>
 <li>A <strong>built-in Wi-Fi web page</strong> (<code>RogueAP-Monitor</code>) that you can open on any phone or laptop browser at <code>http://192.168.4.1/</code>.</li>
 </ol>
 <hr>
 <h2 id="2-what-it-is">2. What It Is</h2>
-<p>The project divides the work between two ESP32 DEVKIT-V1 boards wired together over a simple two-wire serial connection (<code>UART2</code> at <code>115200</code> baud). You can easily tell the two boards apart by their USB ports:</p>
+<p>The project divides the work between two ESP32 DEVKIT-V1 boards wired together over a simple two-wire serial connection (<code>UART2</code> at <code>115200</code> baud). Both boards use USB Type-C connectors and are distinguished by their breadboard position:</p>
 <ul>
-<li><p><strong>ESP#1 (USB Type-C Connector) - The Wi-Fi RF Scanner (<code>esp1_sniffer</code>)</strong>:</p>
+<li><p><strong>ESP#1 (Right Board, USB Type-C) - The Wi-Fi RF Scanner (<code>esp1_sniffer</code>)</strong>:</p>
 <ul>
 <li>Turns on its Wi-Fi chip in passive listening ("sniffer") mode without connecting to any router.</li>
 <li>Constantly steps through all <strong>2.4 GHz Wi-Fi channels (1 through 13)</strong>, spending about <strong><code>105 ms</code></strong> on each channel (scanning the full band roughly every <code>1.4 seconds</code>).</li>
@@ -353,7 +353,7 @@ table tbody tr:nth-child(even) td {
 <li>Skips duplicate announcements sent within <code>90 ms</code> so it does not flood the wires, packs the findings into short text lines with an error-check tag, and sends them over <code>UART2</code> to ESP#2.</li>
 </ul>
 </li>
-<li><p><strong>ESP#2 (Micro-USB Connector) - The Analyzer, OLED Display &amp; Web Host (<code>esp2_analyzer</code>)</strong>:</p>
+<li><p><strong>ESP#2 (Left Board, USB Type-C) - The Analyzer, Dual-LED Status &amp; Web Host (<code>esp2_analyzer</code>)</strong>:</p>
 <ul>
 <li>Reads the incoming text lines from ESP#1, checks the error-check tag, and ignores its own <code>RogueAP-Monitor</code> hotspot MAC address so it never triggers a false alarm on itself.</li>
 <li>Runs an automatic <strong>30-second Learning Mode</strong> when powered on (or whenever you press the onboard <code>BOOT</code> button or click the re-learn button on the web page) to save a list of up to <strong>64 trusted Wi-Fi networks</strong> in the area.</li>
@@ -363,12 +363,12 @@ table tbody tr:nth-child(even) td {
 <li><strong>Close Unknown Hotspot (<code>CLOSE UNKNOWN!</code>)</strong>: Flags any unfamiliar router with a very strong signal (<strong>stronger than <code>-50 dBm</code></strong>), which usually means someone plugged in a hotspot or rogue device nearby.</li>
 </ol>
 </li>
-<li>Drives the <strong>128x64 OLED screen</strong>, blinks the <strong>onboard LED (<code>GPIO 2</code>)</strong> at a speed matching the threat's signal strength, keeps a <strong>20-event Threat History Log</strong>, and hosts the <code>RogueAP-Monitor</code> Wi-Fi network on <strong>Channel 6</strong> (<code>192.168.4.1</code>).</li>
+<li>Drives the <strong>external Red LED (<code>GPIO 18</code>) and Green LED (<code>GPIO 19</code>)</strong>, blinks the <strong>onboard LED (<code>GPIO 2</code>)</strong> at a speed matching the threat's signal strength, keeps a <strong>20-event Threat History Log</strong>, and hosts the <code>RogueAP-Monitor</code> Wi-Fi network on <strong>Channel 6</strong> (<code>192.168.4.1</code>).</li>
 </ul>
 </li>
 </ul>
 <h3 id="system-overview-diagram">System Overview Diagram</h3>
-<div class="mermaid" data-processed="true"><svg aria-roledescription="flowchart-v2" role="graphics-document document" viewBox="-8 -8 769.37890625 500.6875" width="100%" style="max-width: 769.37890625px;" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" id="mermaid-1795722034965"><style>#mermaid-1795722034965{font-family:"trebuchet ms",verdana,arial,sans-serif;font-size:16px;fill:#000000;}#mermaid-1795722034965 .error-icon{fill:#552222;}#mermaid-1795722034965 .error-text{fill:#552222;stroke:#552222;}#mermaid-1795722034965 .edge-thickness-normal{stroke-width:2px;}#mermaid-1795722034965 .edge-thickness-thick{stroke-width:3.5px;}#mermaid-1795722034965 .edge-pattern-solid{stroke-dasharray:0;}#mermaid-1795722034965 .edge-pattern-dashed{stroke-dasharray:3;}#mermaid-1795722034965 .edge-pattern-dotted{stroke-dasharray:2;}#mermaid-1795722034965 .marker{fill:#666;stroke:#666;}#mermaid-1795722034965 .marker.cross{stroke:#666;}#mermaid-1795722034965 svg{font-family:"trebuchet ms",verdana,arial,sans-serif;font-size:16px;}#mermaid-1795722034965 .label{font-family:"trebuchet ms",verdana,arial,sans-serif;color:#000000;}#mermaid-1795722034965 .cluster-label text{fill:#333;}#mermaid-1795722034965 .cluster-label span{color:#333;}#mermaid-1795722034965 .label text,#mermaid-1795722034965 span{fill:#000000;color:#000000;}#mermaid-1795722034965 .node rect,#mermaid-1795722034965 .node circle,#mermaid-1795722034965 .node ellipse,#mermaid-1795722034965 .node polygon,#mermaid-1795722034965 .node path{fill:#eee;stroke:#999;stroke-width:1px;}#mermaid-1795722034965 .node .label{text-align:center;}#mermaid-1795722034965 .node.clickable{cursor:pointer;}#mermaid-1795722034965 .arrowheadPath{fill:#333333;}#mermaid-1795722034965 .edgePath .path{stroke:#666;stroke-width:2.0px;}#mermaid-1795722034965 .flowchart-link{stroke:#666;fill:none;}#mermaid-1795722034965 .edgeLabel{background-color:white;text-align:center;}#mermaid-1795722034965 .edgeLabel rect{opacity:0.5;background-color:white;fill:white;}#mermaid-1795722034965 .cluster rect{fill:hsl(0, 0%, 98.9215686275%);stroke:#707070;stroke-width:1px;}#mermaid-1795722034965 .cluster text{fill:#333;}#mermaid-1795722034965 .cluster span{color:#333;}#mermaid-1795722034965 div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:"trebuchet ms",verdana,arial,sans-serif;font-size:12px;background:hsl(-160, 0%, 93.3333333333%);border:1px solid #707070;border-radius:2px;pointer-events:none;z-index:100;}#mermaid-1795722034965 .flowchartTitleText{text-anchor:middle;font-size:18px;fill:#000000;}#mermaid-1795722034965 :root{--mermaid-font-family:"trebuchet ms",verdana,arial,sans-serif;}</style><g><marker orient="auto" markerHeight="12" markerWidth="12" markerUnits="userSpaceOnUse" refY="5" refX="10" viewBox="0 0 12 20" class="marker flowchart" id="flowchart-pointEnd"><path style="stroke-width: 1; stroke-dasharray: 1, 0;" class="arrowMarkerPath" d="M 0 0 L 10 5 L 0 10 z"></path></marker><marker orient="auto" markerHeight="12" markerWidth="12" markerUnits="userSpaceOnUse" refY="5" refX="0" viewBox="0 0 10 10" class="marker flowchart" id="flowchart-pointStart"><path style="stroke-width: 1; stroke-dasharray: 1, 0;" class="arrowMarkerPath" d="M 0 5 L 10 10 L 10 0 z"></path></marker><marker orient="auto" markerHeight="11" markerWidth="11" markerUnits="userSpaceOnUse" refY="5" refX="11" viewBox="0 0 10 10" class="marker flowchart" id="flowchart-circleEnd"><circle style="stroke-width: 1; stroke-dasharray: 1, 0;" class="arrowMarkerPath" r="5" cy="5" cx="5"></circle></marker><marker orient="auto" markerHeight="11" markerWidth="11" markerUnits="userSpaceOnUse" refY="5" refX="-1" viewBox="0 0 10 10" class="marker flowchart" id="flowchart-circleStart"><circle style="stroke-width: 1; stroke-dasharray: 1, 0;" class="arrowMarkerPath" r="5" cy="5" cx="5"></circle></marker><marker orient="auto" markerHeight="11" markerWidth="11" markerUnits="userSpaceOnUse" refY="5.2" refX="12" viewBox="0 0 11 11" class="marker cross flowchart" id="flowchart-crossEnd"><path style="stroke-width: 2; stroke-dasharray: 1, 0;" class="arrowMarkerPath" d="M 1,1 l 9,9 M 10,1 l -9,9"></path></marker><marker orient="auto" markerHeight="11" markerWidth="11" markerUnits="userSpaceOnUse" refY="5.2" refX="-1" viewBox="0 0 11 11" class="marker cross flowchart" id="flowchart-crossStart"><path style="stroke-width: 2; stroke-dasharray: 1, 0;" class="arrowMarkerPath" d="M 1,1 l 9,9 M 10,1 l -9,9"></path></marker><g class="root"><g class="clusters"></g><g class="edgePaths"><path marker-end="url(#flowchart-pointEnd)" style="fill:none;" class="edge-thickness-normal edge-pattern-solid flowchart-link LS-RF LE-ESP1" id="L-RF-ESP1-0" d="M168.15625,67.78125L168.15625,72.98046875C168.15625,78.1796875,168.15625,88.578125,168.15625,98.9765625C168.15625,109.375,168.15625,119.7734375,168.15625,124.97265625L168.15625,130.171875"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;" class="edge-thickness-normal edge-pattern-solid flowchart-link LS-ESP1 LE-ESP2" id="L-ESP1-ESP2-0" d="M206.72121070359282,197.953125L215.14007141966067,205.3515625C223.55893213572855,212.75,240.39665356786426,227.546875,258.21086537861777,242.34375C276.0250771893713,257.140625,294.81577937874255,271.9375,304.21113047342817,279.3359375L313.6064815681138,286.734375"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;" class="edge-thickness-normal edge-pattern-solid flowchart-link LS-ESP2 LE-ESP1" id="L-ESP2-ESP1-0" d="M247.47265625,289.8355721463051L219.40690104166666,281.92026845525425C191.34114583333334,274.0049647642034,135.20963541666666,258.17435738210173,115.56274092440121,242.86061619105087C95.91584643213572,227.546875,112.75356786427146,212.75,121.17242858033933,205.3515625L129.59128929640718,197.953125"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;" class="edge-thickness-normal edge-pattern-solid flowchart-link LS-ESP2 LE-OLED" id="L-ESP2-OLED-0" d="M429.20835048652697,354.515625L445.0492764471058,361.9140625C460.8902024076847,369.3125,492.57205432884234,384.109375,524.5850179912276,398.90625C556.5979816536129,413.703125,588.942057057226,428.5,605.1140947590325,435.8984375L621.286132460839,443.296875"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;" class="edge-thickness-normal edge-pattern-solid flowchart-link LS-ESP2 LE-LED" id="L-ESP2-LED-0" d="M373.00470621257483,354.515625L376.57618746881235,361.9140625C380.14766872504987,369.3125,387.2906312375249,384.109375,390.8621124937625,398.90625C394.43359375,413.703125,394.43359375,428.5,394.43359375,435.8984375L394.43359375,443.296875"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;" class="edge-thickness-normal edge-pattern-solid flowchart-link LS-BTN LE-ESP2" id="L-BTN-ESP2-0" d="M446.95703125,184.7578125L446.95703125,194.35546875C446.95703125,203.953125,446.95703125,223.1484375,438.42150854540915,240.14453125C429.88598584081836,257.140625,412.81494043163667,271.9375,404.27941772704594,279.3359375L395.7438950224551,286.734375"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;stroke-width:2px;stroke-dasharray:3;" class="edge-thickness-normal edge-pattern-dotted flowchart-link LS-CAP1 LE-ESP2" id="L-CAP1-ESP2-0" d="M656.33984375,184.7578125L656.33984375,194.35546875C656.33984375,203.953125,656.33984375,223.1484375,624.5859375,241.04030246783842C592.83203125,258.93216743567683,529.32421875,275.5205848713537,497.5703125,283.8147935891921L465.81640625,292.10900230703055"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;stroke-width:2px;stroke-dasharray:3;" class="edge-thickness-normal edge-pattern-dotted flowchart-link LS-CAP2 LE-OLED" id="L-CAP2-OLED-0" d="M688.95703125,341.3203125L688.95703125,350.91796875C688.95703125,360.515625,688.95703125,379.7109375,686.4069636373184,396.70703125C683.856896024637,413.703125,678.7567607992738,428.5,676.2066931865922,435.8984375L673.6566255739107,443.296875"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;" class="edge-thickness-normal edge-pattern-solid flowchart-link LS-ESP2 LE-WEB" id="L-ESP2-WEB-0" d="M285.5553938997006,354.515625L270.03639595808386,361.9140625C254.51739801646707,369.3125,223.47940213323355,384.109375,207.9604041916168,398.90625C192.44140625,413.703125,192.44140625,428.5,192.44140625,435.8984375L192.44140625,443.296875"></path></g><g class="edgeLabels"><g transform="translate(168.15625, 98.9765625)" class="edgeLabel"><g transform="translate(-95.609375, -13.1953125)" class="label"><foreignObject height="26.390625" width="191.21875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">Listens across all channels</span></div></foreignObject></g></g><g transform="translate(257.234375, 242.34375)" class="edgeLabel"><g transform="translate(-79.078125, -26.390625)" class="label"><foreignObject height="52.78125" width="158.15625"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">UART2 TX17 -&gt; RX16<br>Scan updates</span></div></foreignObject></g></g><g transform="translate(79.078125, 242.34375)" class="edgeLabel"><g transform="translate(-79.078125, -26.390625)" class="label"><foreignObject height="52.78125" width="158.15625"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">UART2 TX17 -&gt; RX16<br>Commands</span></div></foreignObject></g></g><g transform="translate(524.25390625, 398.90625)" class="edgeLabel"><g transform="translate(-69.359375, -26.390625)" class="label"><foreignObject height="52.78125" width="138.71875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">I2C (GPIO 21 SDA,<br>GPIO 22 SCL)</span></div></foreignObject></g></g><g transform="translate(394.43359375, 398.90625)" class="edgeLabel"><g transform="translate(-40.4609375, -13.1953125)" class="label"><foreignObject height="26.390625" width="80.921875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">Pin GPIO 2</span></div></foreignObject></g></g><g transform="translate(446.95703125, 242.34375)" class="edgeLabel"><g transform="translate(-51.1328125, -26.390625)" class="label"><foreignObject height="52.78125" width="102.265625"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">Re-learn room<br>(30s scan)</span></div></foreignObject></g></g><g transform="translate(656.33984375, 242.34375)" class="edgeLabel"><g transform="translate(-53.796875, -26.390625)" class="label"><foreignObject height="52.78125" width="107.59375"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">3V3 &amp; GND<br>(Smooths dips)</span></div></foreignObject></g></g><g transform="translate(688.95703125, 398.90625)" class="edgeLabel"><g transform="translate(-44.453125, -26.390625)" class="label"><foreignObject height="52.78125" width="88.90625"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">VCC &amp; GND<br>(Noise filter)</span></div></foreignObject></g></g><g transform="translate(192.44140625, 398.90625)" class="edgeLabel"><g transform="translate(-87.5234375, -26.390625)" class="label"><foreignObject height="52.78125" width="175.046875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">Wi-Fi 'RogueAP-Monitor'<br>(CH 6, 192.168.4.1)</span></div></foreignObject></g></g></g><g class="nodes"><g transform="translate(168.15625, 33.890625)" id="flowchart-RF-36" class="node default default"><rect height="67.78125" width="171.46875" y="-33.890625" x="-85.734375" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-78.234375, -26.390625)" style="" class="label"><foreignObject height="52.78125" width="156.46875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">Nearby 2.4 GHz Wi-Fi<br>(Channels 1-13)</span></div></foreignObject></g></g><g transform="translate(168.15625, 164.0625)" id="flowchart-ESP1-37" class="node default default"><rect height="67.78125" width="168.546875" y="-33.890625" x="-84.2734375" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-76.7734375, -26.390625)" style="" class="label"><foreignObject height="52.78125" width="153.546875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">ESP#1 (USB Type-C)<br>RF Wi-Fi Scanner</span></div></foreignObject></g></g><g transform="translate(356.64453125, 320.625)" id="flowchart-ESP2-39" class="node default default"><rect height="67.78125" width="218.34375" y="-33.890625" x="-109.171875" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-101.671875, -26.390625)" style="" class="label"><foreignObject height="52.78125" width="203.34375"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">ESP#2 (Micro-USB)<br>Analyzer, OLED &amp; Web Host</span></div></foreignObject></g></g><g transform="translate(666.5234375, 463.9921875)" id="flowchart-OLED-43" class="node default default"><rect height="41.390625" width="166.203125" y="-20.6953125" x="-83.1015625" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-75.6015625, -13.1953125)" style="" class="label"><foreignObject height="26.390625" width="151.203125"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">0.96 in OLED Screen</span></div></foreignObject></g></g><g transform="translate(394.43359375, 463.9921875)" id="flowchart-LED-45" class="node default default"><rect height="41.390625" width="173.3125" y="-20.6953125" x="-86.65625" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-79.15625, -13.1953125)" style="" class="label"><foreignObject height="26.390625" width="158.3125"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">Onboard Blinking LED</span></div></foreignObject></g></g><g transform="translate(446.95703125, 164.0625)" id="flowchart-BTN-46" class="node default default"><rect height="41.390625" width="245.921875" y="-20.6953125" x="-122.9609375" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-115.4609375, -13.1953125)" style="" class="label"><foreignObject height="26.390625" width="230.921875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">Onboard BOOT Button (GPIO 0)</span></div></foreignObject></g></g><g transform="translate(656.33984375, 164.0625)" id="flowchart-CAP1-48" class="node default default"><rect height="41.390625" width="128.84375" y="-20.6953125" x="-64.421875" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-56.921875, -13.1953125)" style="" class="label"><foreignObject height="26.390625" width="113.84375"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">10 uF Capacitor</span></div></foreignObject></g></g><g transform="translate(688.95703125, 320.625)" id="flowchart-CAP2-50" class="node default default"><rect height="41.390625" width="128.84375" y="-20.6953125" x="-64.421875" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-56.921875, -13.1953125)" style="" class="label"><foreignObject height="26.390625" width="113.84375"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">47 nF Capacitor</span></div></foreignObject></g></g><g transform="translate(192.44140625, 463.9921875)" id="flowchart-WEB-53" class="node default default"><rect height="41.390625" width="186.671875" y="-20.6953125" x="-93.3359375" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-85.8359375, -13.1953125)" style="" class="label"><foreignObject height="26.390625" width="171.671875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">Phone / Laptop Browser</span></div></foreignObject></g></g></g></g></g></svg></div>
+<div class="mermaid" data-processed="true"><svg aria-roledescription="flowchart-v2" role="graphics-document document" viewBox="-8 -8 769.37890625 500.6875" width="100%" style="max-width: 769.37890625px;" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" id="mermaid-1795722034965"><style>#mermaid-1795722034965{font-family:"trebuchet ms",verdana,arial,sans-serif;font-size:16px;fill:#000000;}#mermaid-1795722034965 .error-icon{fill:#552222;}#mermaid-1795722034965 .error-text{fill:#552222;stroke:#552222;}#mermaid-1795722034965 .edge-thickness-normal{stroke-width:2px;}#mermaid-1795722034965 .edge-thickness-thick{stroke-width:3.5px;}#mermaid-1795722034965 .edge-pattern-solid{stroke-dasharray:0;}#mermaid-1795722034965 .edge-pattern-dashed{stroke-dasharray:3;}#mermaid-1795722034965 .edge-pattern-dotted{stroke-dasharray:2;}#mermaid-1795722034965 .marker{fill:#666;stroke:#666;}#mermaid-1795722034965 .marker.cross{stroke:#666;}#mermaid-1795722034965 svg{font-family:"trebuchet ms",verdana,arial,sans-serif;font-size:16px;}#mermaid-1795722034965 .label{font-family:"trebuchet ms",verdana,arial,sans-serif;color:#000000;}#mermaid-1795722034965 .cluster-label text{fill:#333;}#mermaid-1795722034965 .cluster-label span{color:#333;}#mermaid-1795722034965 .label text,#mermaid-1795722034965 span{fill:#000000;color:#000000;}#mermaid-1795722034965 .node rect,#mermaid-1795722034965 .node circle,#mermaid-1795722034965 .node ellipse,#mermaid-1795722034965 .node polygon,#mermaid-1795722034965 .node path{fill:#eee;stroke:#999;stroke-width:1px;}#mermaid-1795722034965 .node .label{text-align:center;}#mermaid-1795722034965 .node.clickable{cursor:pointer;}#mermaid-1795722034965 .arrowheadPath{fill:#333333;}#mermaid-1795722034965 .edgePath .path{stroke:#666;stroke-width:2.0px;}#mermaid-1795722034965 .flowchart-link{stroke:#666;fill:none;}#mermaid-1795722034965 .edgeLabel{background-color:white;text-align:center;}#mermaid-1795722034965 .edgeLabel rect{opacity:0.5;background-color:white;fill:white;}#mermaid-1795722034965 .cluster rect{fill:hsl(0, 0%, 98.9215686275%);stroke:#707070;stroke-width:1px;}#mermaid-1795722034965 .cluster text{fill:#333;}#mermaid-1795722034965 .cluster span{color:#333;}#mermaid-1795722034965 div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:"trebuchet ms",verdana,arial,sans-serif;font-size:12px;background:hsl(-160, 0%, 93.3333333333%);border:1px solid #707070;border-radius:2px;pointer-events:none;z-index:100;}#mermaid-1795722034965 .flowchartTitleText{text-anchor:middle;font-size:18px;fill:#000000;}#mermaid-1795722034965 :root{--mermaid-font-family:"trebuchet ms",verdana,arial,sans-serif;}</style><g><marker orient="auto" markerHeight="12" markerWidth="12" markerUnits="userSpaceOnUse" refY="5" refX="10" viewBox="0 0 12 20" class="marker flowchart" id="flowchart-pointEnd"><path style="stroke-width: 1; stroke-dasharray: 1, 0;" class="arrowMarkerPath" d="M 0 0 L 10 5 L 0 10 z"></path></marker><marker orient="auto" markerHeight="12" markerWidth="12" markerUnits="userSpaceOnUse" refY="5" refX="0" viewBox="0 0 10 10" class="marker flowchart" id="flowchart-pointStart"><path style="stroke-width: 1; stroke-dasharray: 1, 0;" class="arrowMarkerPath" d="M 0 5 L 10 10 L 10 0 z"></path></marker><marker orient="auto" markerHeight="11" markerWidth="11" markerUnits="userSpaceOnUse" refY="5" refX="11" viewBox="0 0 10 10" class="marker flowchart" id="flowchart-circleEnd"><circle style="stroke-width: 1; stroke-dasharray: 1, 0;" class="arrowMarkerPath" r="5" cy="5" cx="5"></circle></marker><marker orient="auto" markerHeight="11" markerWidth="11" markerUnits="userSpaceOnUse" refY="5" refX="-1" viewBox="0 0 10 10" class="marker flowchart" id="flowchart-circleStart"><circle style="stroke-width: 1; stroke-dasharray: 1, 0;" class="arrowMarkerPath" r="5" cy="5" cx="5"></circle></marker><marker orient="auto" markerHeight="11" markerWidth="11" markerUnits="userSpaceOnUse" refY="5.2" refX="12" viewBox="0 0 11 11" class="marker cross flowchart" id="flowchart-crossEnd"><path style="stroke-width: 2; stroke-dasharray: 1, 0;" class="arrowMarkerPath" d="M 1,1 l 9,9 M 10,1 l -9,9"></path></marker><marker orient="auto" markerHeight="11" markerWidth="11" markerUnits="userSpaceOnUse" refY="5.2" refX="-1" viewBox="0 0 11 11" class="marker cross flowchart" id="flowchart-crossStart"><path style="stroke-width: 2; stroke-dasharray: 1, 0;" class="arrowMarkerPath" d="M 1,1 l 9,9 M 10,1 l -9,9"></path></marker><g class="root"><g class="clusters"></g><g class="edgePaths"><path marker-end="url(#flowchart-pointEnd)" style="fill:none;" class="edge-thickness-normal edge-pattern-solid flowchart-link LS-RF LE-ESP1" id="L-RF-ESP1-0" d="M168.15625,67.78125L168.15625,72.98046875C168.15625,78.1796875,168.15625,88.578125,168.15625,98.9765625C168.15625,109.375,168.15625,119.7734375,168.15625,124.97265625L168.15625,130.171875"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;" class="edge-thickness-normal edge-pattern-solid flowchart-link LS-ESP1 LE-ESP2" id="L-ESP1-ESP2-0" d="M206.72121070359282,197.953125L215.14007141966067,205.3515625C223.55893213572855,212.75,240.39665356786426,227.546875,258.21086537861777,242.34375C276.0250771893713,257.140625,294.81577937874255,271.9375,304.21113047342817,279.3359375L313.6064815681138,286.734375"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;" class="edge-thickness-normal edge-pattern-solid flowchart-link LS-ESP2 LE-ESP1" id="L-ESP2-ESP1-0" d="M247.47265625,289.8355721463051L219.40690104166666,281.92026845525425C191.34114583333334,274.0049647642034,135.20963541666666,258.17435738210173,115.56274092440121,242.86061619105087C95.91584643213572,227.546875,112.75356786427146,212.75,121.17242858033933,205.3515625L129.59128929640718,197.953125"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;" class="edge-thickness-normal edge-pattern-solid flowchart-link LS-ESP2 LE-OLED" id="L-ESP2-OLED-0" d="M429.20835048652697,354.515625L445.0492764471058,361.9140625C460.8902024076847,369.3125,492.57205432884234,384.109375,524.5850179912276,398.90625C556.5979816536129,413.703125,588.942057057226,428.5,605.1140947590325,435.8984375L621.286132460839,443.296875"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;" class="edge-thickness-normal edge-pattern-solid flowchart-link LS-ESP2 LE-LED" id="L-ESP2-LED-0" d="M373.00470621257483,354.515625L376.57618746881235,361.9140625C380.14766872504987,369.3125,387.2906312375249,384.109375,390.8621124937625,398.90625C394.43359375,413.703125,394.43359375,428.5,394.43359375,435.8984375L394.43359375,443.296875"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;" class="edge-thickness-normal edge-pattern-solid flowchart-link LS-BTN LE-ESP2" id="L-BTN-ESP2-0" d="M446.95703125,184.7578125L446.95703125,194.35546875C446.95703125,203.953125,446.95703125,223.1484375,438.42150854540915,240.14453125C429.88598584081836,257.140625,412.81494043163667,271.9375,404.27941772704594,279.3359375L395.7438950224551,286.734375"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;stroke-width:2px;stroke-dasharray:3;" class="edge-thickness-normal edge-pattern-dotted flowchart-link LS-CAP1 LE-ESP2" id="L-CAP1-ESP2-0" d="M656.33984375,184.7578125L656.33984375,194.35546875C656.33984375,203.953125,656.33984375,223.1484375,624.5859375,241.04030246783842C592.83203125,258.93216743567683,529.32421875,275.5205848713537,497.5703125,283.8147935891921L465.81640625,292.10900230703055"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;stroke-width:2px;stroke-dasharray:3;" class="edge-thickness-normal edge-pattern-dotted flowchart-link LS-CAP2 LE-OLED" id="L-CAP2-OLED-0" d="M688.95703125,341.3203125L688.95703125,350.91796875C688.95703125,360.515625,688.95703125,379.7109375,686.4069636373184,396.70703125C683.856896024637,413.703125,678.7567607992738,428.5,676.2066931865922,435.8984375L673.6566255739107,443.296875"></path><path marker-end="url(#flowchart-pointEnd)" style="fill:none;" class="edge-thickness-normal edge-pattern-solid flowchart-link LS-ESP2 LE-WEB" id="L-ESP2-WEB-0" d="M285.5553938997006,354.515625L270.03639595808386,361.9140625C254.51739801646707,369.3125,223.47940213323355,384.109375,207.9604041916168,398.90625C192.44140625,413.703125,192.44140625,428.5,192.44140625,435.8984375L192.44140625,443.296875"></path></g><g class="edgeLabels"><g transform="translate(168.15625, 98.9765625)" class="edgeLabel"><g transform="translate(-95.609375, -13.1953125)" class="label"><foreignObject height="26.390625" width="191.21875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">Listens across all channels</span></div></foreignObject></g></g><g transform="translate(257.234375, 242.34375)" class="edgeLabel"><g transform="translate(-79.078125, -26.390625)" class="label"><foreignObject height="52.78125" width="158.15625"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">UART2 TX17 -&gt; RX16<br>Scan updates</span></div></foreignObject></g></g><g transform="translate(79.078125, 242.34375)" class="edgeLabel"><g transform="translate(-79.078125, -26.390625)" class="label"><foreignObject height="52.78125" width="158.15625"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">UART2 TX17 -&gt; RX16<br>Commands</span></div></foreignObject></g></g><g transform="translate(524.25390625, 398.90625)" class="edgeLabel"><g transform="translate(-69.359375, -26.390625)" class="label"><foreignObject height="52.78125" width="138.71875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">GPIO 18 (Red) /<br>GPIO 19 (Green)</span></div></foreignObject></g></g><g transform="translate(394.43359375, 398.90625)" class="edgeLabel"><g transform="translate(-40.4609375, -13.1953125)" class="label"><foreignObject height="26.390625" width="80.921875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">Pin GPIO 2</span></div></foreignObject></g></g><g transform="translate(446.95703125, 242.34375)" class="edgeLabel"><g transform="translate(-51.1328125, -26.390625)" class="label"><foreignObject height="52.78125" width="102.265625"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">Re-learn room<br>(30s scan)</span></div></foreignObject></g></g><g transform="translate(656.33984375, 242.34375)" class="edgeLabel"><g transform="translate(-53.796875, -26.390625)" class="label"><foreignObject height="52.78125" width="107.59375"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">3V3 &amp; GND<br>(Smooths dips)</span></div></foreignObject></g></g><g transform="translate(688.95703125, 398.90625)" class="edgeLabel"><g transform="translate(-44.453125, -26.390625)" class="label"><foreignObject height="52.78125" width="88.90625"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">VCC &amp; GND<br>(Noise filter)</span></div></foreignObject></g></g><g transform="translate(192.44140625, 398.90625)" class="edgeLabel"><g transform="translate(-87.5234375, -26.390625)" class="label"><foreignObject height="52.78125" width="175.046875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="edgeLabel">Wi-Fi 'RogueAP-Monitor'<br>(CH 6, 192.168.4.1)</span></div></foreignObject></g></g></g><g class="nodes"><g transform="translate(168.15625, 33.890625)" id="flowchart-RF-36" class="node default default"><rect height="67.78125" width="171.46875" y="-33.890625" x="-85.734375" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-78.234375, -26.390625)" style="" class="label"><foreignObject height="52.78125" width="156.46875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">Nearby 2.4 GHz Wi-Fi<br>(Channels 1-13)</span></div></foreignObject></g></g><g transform="translate(168.15625, 164.0625)" id="flowchart-ESP1-37" class="node default default"><rect height="67.78125" width="168.546875" y="-33.890625" x="-84.2734375" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-76.7734375, -26.390625)" style="" class="label"><foreignObject height="52.78125" width="153.546875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">ESP#1 (Right, USB-C)<br>RF Wi-Fi Scanner</span></div></foreignObject></g></g><g transform="translate(356.64453125, 320.625)" id="flowchart-ESP2-39" class="node default default"><rect height="67.78125" width="218.34375" y="-33.890625" x="-109.171875" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-101.671875, -26.390625)" style="" class="label"><foreignObject height="52.78125" width="203.34375"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">ESP#2 (Left, USB-C)<br>Analyzer, LEDs &amp; Web Host</span></div></foreignObject></g></g><g transform="translate(666.5234375, 463.9921875)" id="flowchart-OLED-43" class="node default default"><rect height="41.390625" width="166.203125" y="-20.6953125" x="-83.1015625" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-75.6015625, -13.1953125)" style="" class="label"><foreignObject height="26.390625" width="151.203125"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">Red &amp; Green Status LEDs</span></div></foreignObject></g></g><g transform="translate(394.43359375, 463.9921875)" id="flowchart-LED-45" class="node default default"><rect height="41.390625" width="173.3125" y="-20.6953125" x="-86.65625" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-79.15625, -13.1953125)" style="" class="label"><foreignObject height="26.390625" width="158.3125"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">Onboard Blinking LED</span></div></foreignObject></g></g><g transform="translate(446.95703125, 164.0625)" id="flowchart-BTN-46" class="node default default"><rect height="41.390625" width="245.921875" y="-20.6953125" x="-122.9609375" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-115.4609375, -13.1953125)" style="" class="label"><foreignObject height="26.390625" width="230.921875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">Onboard BOOT Button (GPIO 0)</span></div></foreignObject></g></g><g transform="translate(656.33984375, 164.0625)" id="flowchart-CAP1-48" class="node default default"><rect height="41.390625" width="128.84375" y="-20.6953125" x="-64.421875" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-56.921875, -13.1953125)" style="" class="label"><foreignObject height="26.390625" width="113.84375"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">10 uF Capacitor</span></div></foreignObject></g></g><g transform="translate(688.95703125, 320.625)" id="flowchart-CAP2-50" class="node default default"><rect height="41.390625" width="128.84375" y="-20.6953125" x="-64.421875" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-56.921875, -13.1953125)" style="" class="label"><foreignObject height="26.390625" width="113.84375"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">47 nF Capacitor</span></div></foreignObject></g></g><g transform="translate(192.44140625, 463.9921875)" id="flowchart-WEB-53" class="node default default"><rect height="41.390625" width="186.671875" y="-20.6953125" x="-93.3359375" ry="0" rx="0" style="" class="basic label-container"></rect><g transform="translate(-85.8359375, -13.1953125)" style="" class="label"><foreignObject height="26.390625" width="171.671875"><div style="display: inline-block; white-space: nowrap;" xmlns="http://www.w3.org/1999/xhtml"><span class="nodeLabel">Phone / Laptop Browser</span></div></foreignObject></g></g></g></g></g></svg></div>
 <hr>
 <h2 id="3-why-is-it-required">3. Why Is It Required?</h2>
 <h3 id="31-real-world-wi-fi-risks">3.1 Real-World Wi-Fi Risks</h3>
@@ -376,14 +376,14 @@ table tbody tr:nth-child(even) td {
 <ul>
 <li><strong>Fake "Evil Twin" Hotspots</strong>: Someone can set up a phone or cheap Wi-Fi board using the exact same name as your campus, office, or cafe Wi-Fi (often with no password and a stronger signal). Devices nearby may auto-connect to the fake router, letting the attacker spy on traffic or show a fake login page.</li>
 <li><strong>Wi-Fi Kick-Off (Deauth) Attacks</strong>: On many 2.4 GHz networks, disconnect messages are not password-protected. Small low-cost tools can blast fake "disconnect now" packets to force phones and laptops off the real router so they reconnect to an attacker's Evil Twin instead.</li>
-<li><strong>Hidden or Unauthorized Nearby Hotspots</strong>: Sometimes an unauthorized router or portable hotspot is plugged in close to a lab or office. Spotting an unfamiliar hotspot with a very strong signal (<code>&gt; -50 dBm</code>) and walking around using the blinking LED or OLED signal bar helps you find where it is hidden.</li>
+<li><strong>Hidden or Unauthorized Nearby Hotspots</strong>: Sometimes an unauthorized router or portable hotspot is plugged in close to a lab or office. Spotting an unfamiliar hotspot with a very strong signal (<code>&gt; -50 dBm</code>) and walking around using the Red alert LED and proximity-blinking onboard LED helps you find where it is hidden.</li>
 </ul>
 <h3 id="32-why-use-two-esp32-boards-instead-of-one">3.2 Why Use Two ESP32 Boards Instead of One?</h3>
 <p>Even though a single ESP32 has Wi-Fi built in, it only has <strong>one radio chip</strong>. Trying to scan all 13 channels and host a web page on the same chip causes serious problems:</p>
 <ol>
 <li><strong>Channel Conflict</strong>: To keep your phone connected to the web dashboard without dropping, ESP#2 must stay parked on one fixed channel (<strong>Channel 6</strong>). Meanwhile, ESP#1 has to jump across <strong>Channels 1 to 13</strong> roughly every tenth of a second to catch attacks anywhere in the 2.4 GHz band. One radio cannot stay still and channel-hop at the same time without kicking your phone off the web page.</li>
-<li><strong>No Missed Attacks</strong>: While ESP#2 is busy serving web pages, building JSON data, and drawing graphics on the OLED screen, a single-chip design would miss quick bursts of deauth packets. Giving <strong>ESP#1 (USB Type-C)</strong> the single job of listening to the air guarantees nothing gets missed.</li>
-<li><strong>Works Anywhere Without Extra Gear</strong>: Because <strong>ESP#2 (Micro-USB)</strong> makes its own Wi-Fi hotspot (<code>RogueAP-Monitor</code>), you do not need an external router, internet access, or a laptop running packet-capture software.</li>
+<li><strong>No Missed Attacks</strong>: While ESP#2 is busy serving web pages, building JSON data, and driving status LEDs, a single-chip design would miss quick bursts of deauth packets. Giving <strong>ESP#1 (Right Board)</strong> the single job of listening to the air guarantees nothing gets missed.</li>
+<li><strong>Works Anywhere Without Extra Gear</strong>: Because <strong>ESP#2 (Left Board)</strong> makes its own Wi-Fi hotspot (<code>RogueAP-Monitor</code>), you do not need an external router, internet access, or a laptop running packet-capture software.</li>
 </ol>
 <hr>
 <h2 id="4-hardware-components--circuit-pinout-table">4. Hardware Components &amp; Circuit Pinout Table</h2>
@@ -398,33 +398,33 @@ table tbody tr:nth-child(even) td {
 </thead>
 <tbody><tr>
 <td align="left" data-label="Part"><strong>ESP#1 (Scanner)</strong></td>
-<td align="left" data-label="Details">ESP32 DEVKIT-V1 (<strong>USB Type-C connector</strong>)</td>
+<td align="left" data-label="Details">ESP32 DEVKIT-V1 (<strong>Right Board, USB Type-C</strong>)</td>
 <td align="left" data-label="What It Does">Scans Wi-Fi channels 1-13 and sends packet summaries</td>
 </tr>
 <tr>
 <td align="left" data-label="Part"><strong>ESP#2 (Analyzer)</strong></td>
-<td align="left" data-label="Details">ESP32 DEVKIT-V1 (<strong>Micro-USB connector</strong>)</td>
-<td align="left" data-label="What It Does">Checks for threats, runs the OLED and LED, and hosts the web page</td>
+<td align="left" data-label="Details">ESP32 DEVKIT-V1 (<strong>Left Board, USB Type-C</strong>)</td>
+<td align="left" data-label="What It Does">Checks for threats, drives the Red/Green LEDs, and hosts the web page</td>
 </tr>
 <tr>
-<td align="left" data-label="Part"><strong>OLED Screen</strong></td>
-<td align="left" data-label="Details">0.96-inch SSD1306 <code>128x64</code> I2C OLED (<code>0x3C</code> or <code>0x3D</code>)</td>
-<td align="left" data-label="What It Does">Displays live status, threat warnings, and signal-strength bar</td>
+<td align="left" data-label="Part"><strong>Red Status LED</strong></td>
+<td align="left" data-label="Details">5 mm Red LED + 220-330 ohm resistor</td>
+<td align="left" data-label="What It Does">Lights up on <code>GPIO 18</code> (<code>D18</code>) when an active threat is detected</td>
 </tr>
 <tr>
-<td align="left" data-label="Part"><strong>Capacitor 1 (<code>10 uF</code>)</strong></td>
+<td align="left" data-label="Part"><strong>Green Status LED</strong></td>
+<td align="left" data-label="Details">5 mm Green LED + 220-330 ohm resistor</td>
+<td align="left" data-label="What It Does">Blinks at 1 Hz during learning and stays solid ON on <code>GPIO 19</code> (<code>D19</code>) when clear</td>
+</tr>
+<tr>
+<td align="left" data-label="Part"><strong>Capacitor (<code>10 uF</code>)</strong></td>
 <td align="left" data-label="Details"><strong><code>10 uF</code> capacitor</strong> (electrolytic or ceramic, rated 6.3V or higher)</td>
 <td align="left" data-label="What It Does">Wired across <strong>ESP#2 <code>3V3</code> and <code>GND</code></strong></td>
 </tr>
 <tr>
-<td align="left" data-label="Part"><strong>Capacitor 2 (<code>47 nF</code>)</strong></td>
-<td align="left" data-label="Details"><strong><code>47 nF</code> ceramic capacitor</strong></td>
-<td align="left" data-label="What It Does">Wired across <strong>OLED <code>VCC</code> and <code>GND</code></strong></td>
-</tr>
-<tr>
 <td align="left" data-label="Part"><strong>Wires / Breadboard</strong></td>
 <td align="left" data-label="Details">Female-to-female or breadboard jumper wires</td>
-<td align="left" data-label="What It Does">Connects the two ESP32 boards, OLED screen, and capacitors</td>
+<td align="left" data-label="What It Does">Connects the two ESP32 boards, Red/Green LEDs, and decoupling capacitor</td>
 </tr>
 </tbody></table>
 <h3 id="42-circuit-pinout-table">4.2 Circuit Pinout Table</h3>
@@ -438,73 +438,55 @@ table tbody tr:nth-child(even) td {
 </tr>
 </thead>
 <tbody><tr>
-<td align="left" data-label="From (Pin / Part)"><strong>ESP#1 (USB Type-C)</strong> <code>GPIO 17</code> (<code>TX2</code>)</td>
-<td align="left" data-label="To (Pin / Part)"><strong>ESP#2 (Micro-USB)</strong> <code>GPIO 16</code> (<code>RX2</code>)</td>
+<td align="left" data-label="From (Pin / Part)"><strong>ESP#1 (Right Board)</strong> <code>GPIO 17</code> (<code>TX2</code>)</td>
+<td align="left" data-label="To (Pin / Part)"><strong>ESP#2 (Left Board)</strong> <code>GPIO 16</code> (<code>RX2</code>)</td>
 <td align="left" data-label="Purpose">Scanner -&gt; Analyzer data line</td>
 <td align="left" data-label="Notes for Building">Sends detected AP, deauth, and heartbeat updates at <code>115200</code> baud</td>
 </tr>
 <tr>
-<td align="left" data-label="From (Pin / Part)"><strong>ESP#1 (USB Type-C)</strong> <code>GPIO 16</code> (<code>RX2</code>)</td>
-<td align="left" data-label="To (Pin / Part)"><strong>ESP#2 (Micro-USB)</strong> <code>GPIO 17</code> (<code>TX2</code>)</td>
+<td align="left" data-label="From (Pin / Part)"><strong>ESP#1 (Right Board)</strong> <code>GPIO 16</code> (<code>RX2</code>)</td>
+<td align="left" data-label="To (Pin / Part)"><strong>ESP#2 (Left Board)</strong> <code>GPIO 17</code> (<code>TX2</code>)</td>
 <td align="left" data-label="Purpose">Analyzer -&gt; Scanner command line</td>
 <td align="left" data-label="Notes for Building">Sends <code>PING</code> and <code>RESET_STATS</code> commands back to ESP#1</td>
 </tr>
 <tr>
-<td align="left" data-label="From (Pin / Part)"><strong>ESP#1 (USB Type-C)</strong> <code>GND</code></td>
-<td align="left" data-label="To (Pin / Part)"><strong>ESP#2 (Micro-USB)</strong> <code>GND</code></td>
+<td align="left" data-label="From (Pin / Part)"><strong>ESP#1 (Right Board)</strong> <code>GND</code></td>
+<td align="left" data-label="To (Pin / Part)"><strong>ESP#2 (Left Board)</strong> <code>GND</code></td>
 <td align="left" data-label="Purpose">Shared Ground</td>
 <td align="left" data-label="Notes for Building">Both boards must share <code>GND</code> so serial signals read accurately</td>
 </tr>
 <tr>
-<td align="left" data-label="From (Pin / Part)"><strong>ESP#2 (Micro-USB)</strong> <code>3V3</code></td>
-<td align="left" data-label="To (Pin / Part)"><strong>OLED</strong> <code>VCC</code></td>
-<td align="left" data-label="Purpose">3.3V Display Power</td>
-<td align="left" data-label="Notes for Building">Supplies regulated 3.3V power to the OLED screen</td>
+<td align="left" data-label="From (Pin / Part)"><strong>ESP#2 (Left Board)</strong> <code>GPIO 18</code> (<code>D18</code>)</td>
+<td align="left" data-label="To (Pin / Part)"><strong>Red LED</strong> (via 220-330 ohm resistor to <code>GND</code>)</td>
+<td align="left" data-label="Purpose">Threat Alert Indicator</td>
+<td align="left" data-label="Notes for Building">Lights up solid <code>HIGH</code> whenever an Evil Twin, Deauth Flood, or Close Unknown AP is active</td>
 </tr>
 <tr>
-<td align="left" data-label="From (Pin / Part)"><strong>ESP#2 (Micro-USB)</strong> <code>GND</code></td>
-<td align="left" data-label="To (Pin / Part)"><strong>OLED</strong> <code>GND</code></td>
-<td align="left" data-label="Purpose">Display Ground</td>
-<td align="left" data-label="Notes for Building">Connects OLED ground back to ESP#2 ground</td>
-</tr>
-<tr>
-<td align="left" data-label="From (Pin / Part)"><strong>ESP#2 (Micro-USB)</strong> <code>GPIO 21</code> (<code>SDA</code>)</td>
-<td align="left" data-label="To (Pin / Part)"><strong>OLED</strong> <code>SDA</code></td>
-<td align="left" data-label="Purpose">I2C Display Data</td>
-<td align="left" data-label="Notes for Building">Carries display pixels at <code>400 kHz</code> (auto-detects <code>0x3C</code> or <code>0x3D</code>)</td>
-</tr>
-<tr>
-<td align="left" data-label="From (Pin / Part)"><strong>ESP#2 (Micro-USB)</strong> <code>GPIO 22</code> (<code>SCL</code>)</td>
-<td align="left" data-label="To (Pin / Part)"><strong>OLED</strong> <code>SCL</code></td>
-<td align="left" data-label="Purpose">I2C Display Clock</td>
-<td align="left" data-label="Notes for Building">Timing clock signal for the OLED screen</td>
+<td align="left" data-label="From (Pin / Part)"><strong>ESP#2 (Left Board)</strong> <code>GPIO 19</code> (<code>D19</code>)</td>
+<td align="left" data-label="To (Pin / Part)"><strong>Green LED</strong> (via 220-330 ohm resistor to <code>GND</code>)</td>
+<td align="left" data-label="Purpose">Clear / Baseline Indicator</td>
+<td align="left" data-label="Notes for Building">Blinks at 1 Hz during the 30-second baseline scan; stays solid <code>HIGH</code> when airwaves are clean; turns off on threat</td>
 </tr>
 <tr>
 <td align="left" data-label="From (Pin / Part)"><strong><code>10 uF</code> Capacitor</strong></td>
-<td align="left" data-label="To (Pin / Part)"><strong>ESP#2 (Micro-USB)</strong> <code>3V3</code> &amp; <code>GND</code></td>
+<td align="left" data-label="To (Pin / Part)"><strong>ESP#2 (Left Board)</strong> <code>3V3</code> &amp; <code>GND</code></td>
 <td align="left" data-label="Purpose">Power smoothing (decoupling)</td>
 <td align="left" data-label="Notes for Building">Place right across ESP#2 <code>3V3</code> (<code>+</code>) and <code>GND</code> (<code>-</code>) pins (if using a polarized electrolytic capacitor, match <code>+</code> to <code>3V3</code> and <code>-</code>/stripe to <code>GND</code>). Acts like a small local battery reserve so Wi-Fi transmission bursts do not cause voltage dips or random reboots</td>
 </tr>
 <tr>
-<td align="left" data-label="From (Pin / Part)"><strong><code>47 nF</code> Capacitor</strong></td>
-<td align="left" data-label="To (Pin / Part)"><strong>OLED</strong> <code>VCC</code> &amp; <code>GND</code></td>
-<td align="left" data-label="Purpose">High-frequency noise filter</td>
-<td align="left" data-label="Notes for Building">Place right across the OLED <code>VCC</code> and <code>GND</code> pins (non-polarized ceramic, either orientation works). Filters out fast electrical noise from the OLED's internal pixel driver so the screen stays crisp and does not interfere with the data wires</td>
-</tr>
-<tr>
-<td align="left" data-label="From (Pin / Part)"><strong>ESP#2 (Micro-USB)</strong> <code>GPIO 2</code></td>
+<td align="left" data-label="From (Pin / Part)"><strong>ESP#2 (Left Board)</strong> <code>GPIO 2</code></td>
 <td align="left" data-label="To (Pin / Part)"><strong>ESP#2 Onboard LED</strong> (built-in)</td>
 <td align="left" data-label="Purpose">Status &amp; distance indicator</td>
 <td align="left" data-label="Notes for Building">Smooth fade while learning; quick flash every 3s when safe; blinks faster (2-10 times/sec) as you get closer to a threat</td>
 </tr>
 <tr>
-<td align="left" data-label="From (Pin / Part)"><strong>ESP#2 (Micro-USB)</strong> <code>GPIO 0</code></td>
+<td align="left" data-label="From (Pin / Part)"><strong>ESP#2 (Left Board)</strong> <code>GPIO 0</code></td>
 <td align="left" data-label="To (Pin / Part)"><strong>ESP#2 Onboard <code>BOOT</code> Button</strong> (built-in)</td>
 <td align="left" data-label="Purpose">Re-learn trigger</td>
 <td align="left" data-label="Notes for Building">Press to clear old saved networks and run a fresh 30-second baseline scan</td>
 </tr>
 <tr>
-<td align="left" data-label="From (Pin / Part)"><strong>USB Type-C / Micro-USB</strong> (or <code>VIN</code> / <code>GND</code>)</td>
+<td align="left" data-label="From (Pin / Part)"><strong>USB Type-C</strong> (or <code>VIN</code> / <code>GND</code>)</td>
 <td align="left" data-label="To (Pin / Part)"><strong>ESP#1</strong> &amp; <strong>ESP#2</strong> Power</td>
 <td align="left" data-label="Purpose">5V Power Supply</td>
 <td align="left" data-label="Notes for Building">You can plug both boards into USB ports for testing, or power both from a shared 5V power bank via <code>VIN</code> and <code>GND</code></td>
@@ -520,14 +502,12 @@ table tbody tr:nth-child(even) td {
 </ul>
 <hr>
 <h2 id="5-codes-for-each-esp">5. Codes for Each ESP</h2>
-<p>Both boards use the <strong>ESP32 DEVKIT-V1</strong> board target (<code>esp32:esp32:esp32</code>, or <strong>ESP32 Dev Module</strong> in the Arduino IDE). Before uploading to <strong>ESP#2 (Micro-USB)</strong>, install these three Arduino libraries from the Library Manager:</p>
+<p>Both boards use the <strong>ESP32 DEVKIT-V1</strong> board target (<code>esp32:esp32:esp32</code>, or <strong>ESP32 Dev Module</strong> in the Arduino IDE). Before uploading to <strong>ESP#2 (Left Board)</strong>, install this Arduino library from the Library Manager:</p>
 <ol>
-<li><strong>Adafruit GFX Library</strong></li>
-<li><strong>Adafruit SSD1306</strong></li>
 <li><strong>ArduinoJson</strong> (version 7.x)</li>
 </ol>
-<h3 id="51-esp1-usb-type-c-code-wi-fi-rf-scanner-esp1_snifferesp1_snifferino">5.1 ESP#1 (USB Type-C) Code: Wi-Fi RF Scanner (<code>esp1_sniffer/esp1_sniffer.ino</code>)</h3>
-<p>This sketch runs on <strong>ESP#1 (the USB Type-C board)</strong>. It turns on Wi-Fi listening mode, hops across channels 1 through 13 every <code>105 ms</code>, captures router announcements and disconnect packets, skips rapid repeats within <code>90 ms</code>, and prints formatted lines over <code>Serial2</code> (<code>GPIO 16</code>/<code>17</code>) to ESP#2.</p>
+<h3 id="51-esp1-usb-type-c-code-wi-fi-rf-scanner-esp1_snifferesp1_snifferino">5.1 ESP#1 (Right Board) Code: Wi-Fi RF Scanner (<code>esp1_sniffer/esp1_sniffer.ino</code>)</h3>
+<p>This sketch runs on <strong>ESP#1 (the Right board)</strong>. It turns on Wi-Fi listening mode, hops across channels 1 through 13 every <code>105 ms</code>, captures router announcements and disconnect packets, skips rapid repeats within <code>90 ms</code>, and prints formatted lines over <code>Serial2</code> (<code>GPIO 16</code>/<code>17</code>) to ESP#2.</p>
 <pre><code class="hljs language-cpp"><span class="hljs-comment">/*
  * ESP32 #1: Dedicated 2.4 GHz Wi-Fi Promiscuous RF Sniffer
  * Target: ESP32 DEVKIT-V1 (FQBN: esp32:esp32:esp32) on /dev/ttyUSB1
@@ -914,39 +894,33 @@ table tbody tr:nth-child(even) td {
   <span class="hljs-built_in">delay</span>(<span class="hljs-number">2</span>);
 }
 </code></pre>
-<h3 id="52-esp2-micro-usb-code-threat-analyzer-oled--web-dashboard">5.2 ESP#2 (Micro-USB) Code: Threat Analyzer, OLED &amp; Web Dashboard</h3>
-<p>This firmware runs on <strong>ESP#2 (the Micro-USB board)</strong> and has two files inside the <code>esp2_analyzer/</code> folder: the main program (<code>esp2_analyzer.ino</code>) and the web dashboard HTML file (<code>web_ui.h</code>). It verifies messages from ESP#1, learns trusted networks for 30 seconds, spots Evil Twins, Deauth Floods, and close unknown hotspots, updates the OLED screen and blinking LED, handles the <code>BOOT</code> button (<code>GPIO 0</code>), supports typing <code>LIST</code> in the USB Serial Monitor to inspect live networks, and serves the <code>RogueAP-Monitor</code> web page.</p>
+<h3 id="52-esp2-micro-usb-code-threat-analyzer-dual-led--web-dashboard">5.2 ESP#2 (Left Board) Code: Threat Analyzer, Dual-LED &amp; Web Dashboard</h3>
+<p>This firmware runs on <strong>ESP#2 (the Left board)</strong> and has two files inside the <code>esp2_analyzer/</code> folder: the main program (<code>esp2_analyzer.ino</code>) and the web dashboard HTML file (<code>web_ui.h</code>). It verifies messages from ESP#1, learns trusted networks for 30 seconds, spots Evil Twins, Deauth Floods, and close unknown hotspots, drives the Red (<code>GPIO 18</code>), Green (<code>GPIO 19</code>), and onboard (<code>GPIO 2</code>) LEDs, handles the <code>BOOT</code> button (<code>GPIO 0</code>), supports typing <code>LIST</code> in the USB Serial Monitor to inspect live networks, and serves the <code>RogueAP-Monitor</code> web page.</p>
 <h4 id="521-main-analyzer-sketch-esp2_analyzeresp2_analyzerino">5.2.1 Main Analyzer Sketch (<code>esp2_analyzer/esp2_analyzer.ino</code>)</h4>
 <pre><code class="hljs language-cpp"><span class="hljs-comment">/*
- * ESP32 #2: Detection Engine, I2C OLED UI &amp; SoftAP Web Dashboard
- * Target: ESP32 DEVKIT-V1 (FQBN: esp32:esp32:esp32) on /dev/ttyUSB0
+ * ESP32 #2: Detection Engine, Dual-LED Status &amp; SoftAP Web Dashboard
+ * Target: ESP32 DEVKIT-V1 (FQBN: esp32:esp32:esp32)
  * UART2 (Serial2): RX = GPIO 16, TX = GPIO 17 -&gt; Crossed to ESP32 #1
- * I2C OLED (SSD1306 128x64): SDA = GPIO 21, SCL = GPIO 22
+ * Status LEDs: Red (Threat) = GPIO 18 (D18), Green (Clear) = GPIO 19 (D19)
  * Onboard LED: GPIO 2
  * Onboard BOOT Button: GPIO 0 (active LOW, internal pull-up)
  */</span>
 
 <span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;Arduino.h&gt;</span></span>
-<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;Wire.h&gt;</span></span>
 <span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;WiFi.h&gt;</span></span>
 <span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;WebServer.h&gt;</span></span>
-<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;Adafruit_GFX.h&gt;</span></span>
-<span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;Adafruit_SSD1306.h&gt;</span></span>
 <span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">&lt;ArduinoJson.h&gt;</span></span>
 <span class="hljs-meta">#<span class="hljs-keyword">include</span> <span class="hljs-string">"web_ui.h"</span></span>
 
 <span class="hljs-comment">// Pin definitions (do not change)</span>
-<span class="hljs-meta">#<span class="hljs-keyword">define</span> UART2_RX_PIN 16</span>
-<span class="hljs-meta">#<span class="hljs-keyword">define</span> UART2_TX_PIN 17</span>
-<span class="hljs-meta">#<span class="hljs-keyword">define</span> UART2_BAUD   115200</span>
+<span class="hljs-meta">#<span class="hljs-keyword">define</span> UART2_RX_PIN  16</span>
+<span class="hljs-meta">#<span class="hljs-keyword">define</span> UART2_TX_PIN  17</span>
+<span class="hljs-meta">#<span class="hljs-keyword">define</span> UART2_BAUD    115200</span>
 
-<span class="hljs-meta">#<span class="hljs-keyword">define</span> OLED_SDA_PIN 21</span>
-<span class="hljs-meta">#<span class="hljs-keyword">define</span> OLED_SCL_PIN 22</span>
-<span class="hljs-meta">#<span class="hljs-keyword">define</span> OLED_WIDTH   128</span>
-<span class="hljs-meta">#<span class="hljs-keyword">define</span> OLED_HEIGHT  64</span>
-
-<span class="hljs-meta">#<span class="hljs-keyword">define</span> LED_PIN      2</span>
-<span class="hljs-meta">#<span class="hljs-keyword">define</span> BOOT_BTN_PIN 0</span>
+<span class="hljs-meta">#<span class="hljs-keyword">define</span> LED_PIN       2</span>
+<span class="hljs-meta">#<span class="hljs-keyword">define</span> RED_LED_PIN   18</span>
+<span class="hljs-meta">#<span class="hljs-keyword">define</span> GREEN_LED_PIN 19</span>
+<span class="hljs-meta">#<span class="hljs-keyword">define</span> BOOT_BTN_PIN  0</span>
 
 <span class="hljs-comment">// SoftAP configuration</span>
 <span class="hljs-meta">#<span class="hljs-keyword">define</span> SOFTAP_SSID  <span class="hljs-string">"RogueAP-Monitor"</span></span>
@@ -1016,10 +990,6 @@ table tbody tr:nth-child(even) td {
   <span class="hljs-type">char</span> detail[<span class="hljs-number">64</span>];
 };
 
-<span class="hljs-function"><span class="hljs-type">static</span> Adafruit_SSD1306 <span class="hljs-title">display</span><span class="hljs-params">(OLED_WIDTH, OLED_HEIGHT, &amp;Wire, <span class="hljs-number">-1</span>)</span></span>;
-<span class="hljs-type">static</span> <span class="hljs-type">bool</span> oledReady = <span class="hljs-literal">false</span>;
-<span class="hljs-type">static</span> <span class="hljs-type">uint8_t</span> oledAddr = <span class="hljs-number">0</span>;
-
 <span class="hljs-function"><span class="hljs-type">static</span> WebServer <span class="hljs-title">server</span><span class="hljs-params">(<span class="hljs-number">80</span>)</span></span>;
 <span class="hljs-type">static</span> <span class="hljs-type">char</span> ownSoftApMac[<span class="hljs-number">18</span>] = {<span class="hljs-number">0</span>};
 
@@ -1050,7 +1020,6 @@ table tbody tr:nth-child(even) td {
 <span class="hljs-type">static</span> <span class="hljs-type">char</span> uartBuf[<span class="hljs-number">240</span>];
 <span class="hljs-type">static</span> <span class="hljs-type">uint16_t</span> uartPos = <span class="hljs-number">0</span>;
 
-<span class="hljs-type">static</span> <span class="hljs-type">uint32_t</span> lastOledMs = <span class="hljs-number">0</span>;
 <span class="hljs-type">static</span> <span class="hljs-type">uint32_t</span> lastHealthLogMs = <span class="hljs-number">0</span>;
 <span class="hljs-type">static</span> <span class="hljs-type">uint32_t</span> lastLedMs = <span class="hljs-number">0</span>;
 <span class="hljs-type">static</span> <span class="hljs-type">bool</span> btnLastState = HIGH;
@@ -1460,119 +1429,35 @@ table tbody tr:nth-child(even) td {
 
 <span class="hljs-function"><span class="hljs-type">static</span> <span class="hljs-type">void</span> <span class="hljs-title">updateLed</span><span class="hljs-params">(<span class="hljs-type">uint32_t</span> now)</span> </span>{
   <span class="hljs-keyword">if</span> (learningMode) {
-    <span class="hljs-comment">// Smooth breathing pulse during 30s baseline scan</span>
+    <span class="hljs-comment">// Smooth breathing pulse on onboard LED + slow 1 Hz blink on Green LED during 30s baseline scan</span>
     <span class="hljs-type">uint32_t</span> phase = now % <span class="hljs-number">2000</span>;
     <span class="hljs-type">uint8_t</span> duty = (phase &lt; <span class="hljs-number">1000</span>)
                      ? (<span class="hljs-type">uint8_t</span>)((phase * <span class="hljs-number">255</span>) / <span class="hljs-number">1000</span>)
                      : (<span class="hljs-type">uint8_t</span>)(((<span class="hljs-number">2000</span> - phase) * <span class="hljs-number">255</span>) / <span class="hljs-number">1000</span>);
     <span class="hljs-built_in">ledcWrite</span>(LED_PIN, duty);
+    <span class="hljs-built_in">digitalWrite</span>(GREEN_LED_PIN, ((now / <span class="hljs-number">500</span>) % <span class="hljs-number">2</span>) == <span class="hljs-number">0</span> ? HIGH : LOW);
+    <span class="hljs-built_in">digitalWrite</span>(RED_LED_PIN, LOW);
     <span class="hljs-keyword">return</span>;
   }
 
   ThreatItem* threat = <span class="hljs-built_in">getStrongestActiveThreat</span>();
   <span class="hljs-keyword">if</span> (!threat) {
-    <span class="hljs-comment">// Clean environment: brief heartbeat blip every 3 seconds</span>
+    <span class="hljs-comment">// Clean environment: solid Green LED, Red LED off, onboard heartbeat blip every 3s</span>
     <span class="hljs-type">uint32_t</span> mod = now % <span class="hljs-number">3000</span>;
     <span class="hljs-built_in">ledcWrite</span>(LED_PIN, (mod &lt; <span class="hljs-number">60</span>) ? <span class="hljs-number">140</span> : <span class="hljs-number">0</span>);
+    <span class="hljs-built_in">digitalWrite</span>(GREEN_LED_PIN, HIGH);
+    <span class="hljs-built_in">digitalWrite</span>(RED_LED_PIN, LOW);
     <span class="hljs-keyword">return</span>;
   }
 
-  <span class="hljs-comment">// Variable-rate proximity blink: ~2 Hz at -75 dBm up to ~10 Hz strobe above -45 dBm</span>
+  <span class="hljs-comment">// Threat active: solid Red LED on D18, Green LED off, onboard LED proximity strobe</span>
+  <span class="hljs-built_in">digitalWrite</span>(GREEN_LED_PIN, LOW);
+  <span class="hljs-built_in">digitalWrite</span>(RED_LED_PIN, HIGH);
   <span class="hljs-type">int</span> rssi = <span class="hljs-built_in">constrain</span>((<span class="hljs-type">int</span>)threat-&gt;rssi, <span class="hljs-number">-80</span>, <span class="hljs-number">-40</span>);
   <span class="hljs-type">uint32_t</span> halfPeriodMs = (<span class="hljs-type">uint32_t</span>)<span class="hljs-built_in">map</span>(rssi, <span class="hljs-number">-75</span>, <span class="hljs-number">-45</span>, <span class="hljs-number">250</span>, <span class="hljs-number">50</span>);
   halfPeriodMs = <span class="hljs-built_in">constrain</span>(halfPeriodMs, <span class="hljs-number">50</span>, <span class="hljs-number">250</span>);
   <span class="hljs-type">bool</span> on = ((now / halfPeriodMs) % <span class="hljs-number">2</span>) == <span class="hljs-number">0</span>;
   <span class="hljs-built_in">ledcWrite</span>(LED_PIN, on ? <span class="hljs-number">255</span> : <span class="hljs-number">0</span>);
-}
-
-<span class="hljs-function"><span class="hljs-type">static</span> <span class="hljs-type">void</span> <span class="hljs-title">updateOled</span><span class="hljs-params">(<span class="hljs-type">uint32_t</span> now)</span> </span>{
-  <span class="hljs-keyword">if</span> (!oledReady) <span class="hljs-keyword">return</span>;
-  display.<span class="hljs-built_in">clearDisplay</span>();
-  display.<span class="hljs-built_in">setTextWrap</span>(<span class="hljs-literal">false</span>);
-  display.<span class="hljs-built_in">setTextColor</span>(SSD1306_WHITE);
-
-  <span class="hljs-keyword">if</span> (learningMode) {
-    <span class="hljs-type">uint32_t</span> elapsed = <span class="hljs-built_in">elapsedMs</span>(now, learnStartMs);
-    <span class="hljs-type">uint32_t</span> rem = (elapsed &lt; BASELINE_DURATION_MS) ? ((BASELINE_DURATION_MS - elapsed + <span class="hljs-number">999</span>) / <span class="hljs-number">1000</span>) : <span class="hljs-number">0</span>;
-
-    display.<span class="hljs-built_in">setTextSize</span>(<span class="hljs-number">2</span>);
-    display.<span class="hljs-built_in">setCursor</span>(<span class="hljs-number">0</span>, <span class="hljs-number">0</span>);
-    display.<span class="hljs-built_in">print</span>(<span class="hljs-string">"SCAN BASE"</span>);
-
-    display.<span class="hljs-built_in">setCursor</span>(<span class="hljs-number">0</span>, <span class="hljs-number">19</span>);
-    display.<span class="hljs-built_in">printf</span>(<span class="hljs-string">"LEFT: %2lus"</span>, (<span class="hljs-type">unsigned</span> <span class="hljs-type">long</span>)rem);
-
-    display.<span class="hljs-built_in">setCursor</span>(<span class="hljs-number">0</span>, <span class="hljs-number">38</span>);
-    display.<span class="hljs-built_in">printf</span>(<span class="hljs-string">"APs: %2u"</span>, baselineCount);
-
-    <span class="hljs-type">int</span> barW = (<span class="hljs-type">int</span>)((<span class="hljs-built_in">min</span>(elapsed, (<span class="hljs-type">uint32_t</span>)BASELINE_DURATION_MS) * <span class="hljs-number">124</span>) / BASELINE_DURATION_MS);
-    display.<span class="hljs-built_in">drawRect</span>(<span class="hljs-number">0</span>, <span class="hljs-number">56</span>, <span class="hljs-number">128</span>, <span class="hljs-number">8</span>, SSD1306_WHITE);
-    display.<span class="hljs-built_in">fillRect</span>(<span class="hljs-number">2</span>, <span class="hljs-number">58</span>, barW, <span class="hljs-number">4</span>, SSD1306_WHITE);
-    display.<span class="hljs-built_in">display</span>();
-    <span class="hljs-keyword">return</span>;
-  }
-
-  ThreatItem* threat = <span class="hljs-built_in">getStrongestActiveThreat</span>();
-  <span class="hljs-keyword">if</span> (threat) {
-    <span class="hljs-comment">// Threat Alert View (large text for 0.96" OLED)</span>
-    <span class="hljs-type">const</span> <span class="hljs-type">char</span>* shortType = <span class="hljs-string">"THREAT!"</span>;
-    <span class="hljs-keyword">if</span> (<span class="hljs-built_in">strcmp</span>(threat-&gt;type, <span class="hljs-string">"EVIL TWIN!"</span>) == <span class="hljs-number">0</span>) shortType = <span class="hljs-string">"EVIL TWIN!"</span>;
-    <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span> (<span class="hljs-built_in">strcmp</span>(threat-&gt;type, <span class="hljs-string">"DEAUTH FLOOD!"</span>) == <span class="hljs-number">0</span>) shortType = <span class="hljs-string">"DEAUTH FLD"</span>;
-    <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span> (<span class="hljs-built_in">strcmp</span>(threat-&gt;type, <span class="hljs-string">"CLOSE UNKNOWN!"</span>) == <span class="hljs-number">0</span>) shortType = <span class="hljs-string">"CLOSE AP!"</span>;
-
-    display.<span class="hljs-built_in">fillRect</span>(<span class="hljs-number">0</span>, <span class="hljs-number">0</span>, <span class="hljs-number">128</span>, <span class="hljs-number">18</span>, SSD1306_WHITE);
-    display.<span class="hljs-built_in">setTextColor</span>(SSD1306_BLACK);
-    display.<span class="hljs-built_in">setTextSize</span>(<span class="hljs-number">2</span>);
-    display.<span class="hljs-built_in">setCursor</span>(<span class="hljs-number">4</span>, <span class="hljs-number">2</span>);
-    display.<span class="hljs-built_in">print</span>(shortType);
-
-    display.<span class="hljs-built_in">setTextColor</span>(SSD1306_WHITE);
-    display.<span class="hljs-built_in">setCursor</span>(<span class="hljs-number">0</span>, <span class="hljs-number">20</span>);
-    <span class="hljs-comment">// Alternate between SSID and BSSID tail every 2.5s so both are large and legible</span>
-    <span class="hljs-keyword">if</span> (((now / <span class="hljs-number">2500</span>) % <span class="hljs-number">2</span>) == <span class="hljs-number">0</span>) {
-      display.<span class="hljs-built_in">printf</span>(<span class="hljs-string">"%.10s"</span>, <span class="hljs-built_in">strlen</span>(threat-&gt;ssid) ? threat-&gt;ssid : <span class="hljs-string">"&lt;HIDDEN&gt;"</span>);
-    } <span class="hljs-keyword">else</span> {
-      <span class="hljs-type">const</span> <span class="hljs-type">char</span>* mac = threat-&gt;bssid;
-      display.<span class="hljs-built_in">printf</span>(<span class="hljs-string">"..%s"</span>, (<span class="hljs-built_in">strlen</span>(mac) &gt;= <span class="hljs-number">8</span>) ? (mac + <span class="hljs-built_in">strlen</span>(mac) - <span class="hljs-number">8</span>) : mac);
-    }
-
-    display.<span class="hljs-built_in">setCursor</span>(<span class="hljs-number">0</span>, <span class="hljs-number">38</span>);
-    display.<span class="hljs-built_in">printf</span>(<span class="hljs-string">"C%02u %4ddBm"</span>, threat-&gt;ch, threat-&gt;rssi);
-
-    <span class="hljs-comment">// Live RSSI direction-finding bar (-90 dBm to -30 dBm)</span>
-    <span class="hljs-type">int</span> pct = <span class="hljs-built_in">constrain</span>(<span class="hljs-built_in">map</span>((<span class="hljs-type">int</span>)threat-&gt;rssi, <span class="hljs-number">-90</span>, <span class="hljs-number">-30</span>, <span class="hljs-number">0</span>, <span class="hljs-number">124</span>), <span class="hljs-number">0</span>, <span class="hljs-number">124</span>);
-    display.<span class="hljs-built_in">drawRect</span>(<span class="hljs-number">0</span>, <span class="hljs-number">56</span>, <span class="hljs-number">128</span>, <span class="hljs-number">8</span>, SSD1306_WHITE);
-    display.<span class="hljs-built_in">fillRect</span>(<span class="hljs-number">2</span>, <span class="hljs-number">58</span>, pct, <span class="hljs-number">4</span>, SSD1306_WHITE);
-    display.<span class="hljs-built_in">display</span>();
-    <span class="hljs-keyword">return</span>;
-  }
-
-  <span class="hljs-comment">// Normal Monitoring View (large text for 0.96" OLED)</span>
-  <span class="hljs-type">int</span> visCount = <span class="hljs-number">0</span>;
-  <span class="hljs-type">int</span> trustCount = <span class="hljs-number">0</span>;
-  <span class="hljs-keyword">for</span> (<span class="hljs-type">int</span> i = <span class="hljs-number">0</span>; i &lt; MAX_VISIBLE_APS; i++) {
-    <span class="hljs-keyword">if</span> (visibleAps[i].used) {
-      visCount++;
-      <span class="hljs-keyword">if</span> (visibleAps[i].status == <span class="hljs-number">1</span>) trustCount++;
-    }
-  }
-  <span class="hljs-type">bool</span> uartOk = (lastUartRxMs != <span class="hljs-number">0</span>) &amp;&amp; (<span class="hljs-built_in">elapsedMs</span>(now, lastUartRxMs) &lt; <span class="hljs-number">3500</span>);
-  <span class="hljs-type">bool</span> hbDot = ((now / <span class="hljs-number">500</span>) % <span class="hljs-number">2</span>) == <span class="hljs-number">0</span>;
-
-  display.<span class="hljs-built_in">setTextSize</span>(<span class="hljs-number">2</span>);
-  display.<span class="hljs-built_in">setCursor</span>(<span class="hljs-number">0</span>, <span class="hljs-number">0</span>);
-  display.<span class="hljs-built_in">print</span>(uartOk ? <span class="hljs-string">"CLEAN"</span> : <span class="hljs-string">"UART LOST"</span>);
-  <span class="hljs-keyword">if</span> (uartOk &amp;&amp; hbDot) {
-    display.<span class="hljs-built_in">fillCircle</span>(<span class="hljs-number">120</span>, <span class="hljs-number">7</span>, <span class="hljs-number">5</span>, SSD1306_WHITE);
-  }
-  display.<span class="hljs-built_in">drawLine</span>(<span class="hljs-number">0</span>, <span class="hljs-number">18</span>, <span class="hljs-number">127</span>, <span class="hljs-number">18</span>, SSD1306_WHITE);
-
-  display.<span class="hljs-built_in">setCursor</span>(<span class="hljs-number">0</span>, <span class="hljs-number">23</span>);
-  display.<span class="hljs-built_in">printf</span>(<span class="hljs-string">"AP:%2d T:%2d"</span>, visCount, trustCount);
-
-  display.<span class="hljs-built_in">setCursor</span>(<span class="hljs-number">0</span>, <span class="hljs-number">44</span>);
-  display.<span class="hljs-built_in">printf</span>(<span class="hljs-string">"CH:%02u D:%u"</span>, snifferCh, <span class="hljs-built_in">computeDeauthRate</span>(now));
-  display.<span class="hljs-built_in">display</span>();
 }
 
 <span class="hljs-function"><span class="hljs-type">static</span> <span class="hljs-type">void</span> <span class="hljs-title">handleRoot</span><span class="hljs-params">()</span> </span>{
@@ -1677,17 +1562,16 @@ table tbody tr:nth-child(even) td {
   server.<span class="hljs-built_in">send</span>(<span class="hljs-number">200</span>, <span class="hljs-string">"application/json"</span>, <span class="hljs-string">"{\"ok\":true}"</span>);
 }
 
-<span class="hljs-function"><span class="hljs-type">static</span> <span class="hljs-type">bool</span> <span class="hljs-title">probeI2cAddress</span><span class="hljs-params">(<span class="hljs-type">uint8_t</span> addr)</span> </span>{
-  Wire.<span class="hljs-built_in">beginTransmission</span>(addr);
-  <span class="hljs-keyword">return</span> Wire.<span class="hljs-built_in">endTransmission</span>() == <span class="hljs-number">0</span>;
-}
-
 <span class="hljs-function"><span class="hljs-type">void</span> <span class="hljs-title">setup</span><span class="hljs-params">()</span> </span>{
   Serial.<span class="hljs-built_in">begin</span>(<span class="hljs-number">115200</span>);
   <span class="hljs-built_in">delay</span>(<span class="hljs-number">300</span>);
-  Serial.<span class="hljs-built_in">println</span>(<span class="hljs-string">"\n=== ESP32 #2: Analyzer, OLED &amp; Dashboard Booting ==="</span>);
+  Serial.<span class="hljs-built_in">println</span>(<span class="hljs-string">"\n=== ESP32 #2: Analyzer, Dual-LED &amp; Dashboard Booting ==="</span>);
 
   <span class="hljs-built_in">pinMode</span>(BOOT_BTN_PIN, INPUT_PULLUP);
+  <span class="hljs-built_in">pinMode</span>(RED_LED_PIN, OUTPUT);
+  <span class="hljs-built_in">pinMode</span>(GREEN_LED_PIN, OUTPUT);
+  <span class="hljs-built_in">digitalWrite</span>(RED_LED_PIN, LOW);
+  <span class="hljs-built_in">digitalWrite</span>(GREEN_LED_PIN, LOW);
   <span class="hljs-built_in">ledcAttach</span>(LED_PIN, <span class="hljs-number">5000</span>, <span class="hljs-number">8</span>);
   <span class="hljs-built_in">ledcWrite</span>(LED_PIN, <span class="hljs-number">0</span>);
 
@@ -1696,33 +1580,8 @@ table tbody tr:nth-child(even) td {
   Serial2.<span class="hljs-built_in">begin</span>(UART2_BAUD, SERIAL_8N1, UART2_RX_PIN, UART2_TX_PIN);
   Serial.<span class="hljs-built_in">printf</span>(<span class="hljs-string">"[UART2] Initialized @ %d baud (RX=%d, TX=%d)\n"</span>,
                 UART2_BAUD, UART2_RX_PIN, UART2_TX_PIN);
-
-  <span class="hljs-comment">// I2C OLED auto-probe (0x3C first, fallback 0x3D)</span>
-  Wire.<span class="hljs-built_in">begin</span>(OLED_SDA_PIN, OLED_SCL_PIN);
-  Wire.<span class="hljs-built_in">setClock</span>(<span class="hljs-number">400000</span>);
-  <span class="hljs-keyword">if</span> (<span class="hljs-built_in">probeI2cAddress</span>(<span class="hljs-number">0x3C</span>)) {
-    oledAddr = <span class="hljs-number">0x3C</span>;
-  } <span class="hljs-keyword">else</span> <span class="hljs-keyword">if</span> (<span class="hljs-built_in">probeI2cAddress</span>(<span class="hljs-number">0x3D</span>)) {
-    oledAddr = <span class="hljs-number">0x3D</span>;
-  }
-
-  <span class="hljs-keyword">if</span> (oledAddr != <span class="hljs-number">0</span>) {
-    Serial.<span class="hljs-built_in">printf</span>(<span class="hljs-string">"[OLED] Detected SSD1306 at I2C address 0x%02X (SDA=%d, SCL=%d)\n"</span>,
-                  oledAddr, OLED_SDA_PIN, OLED_SCL_PIN);
-    <span class="hljs-keyword">if</span> (display.<span class="hljs-built_in">begin</span>(SSD1306_SWITCHCAPVCC, oledAddr)) {
-      oledReady = <span class="hljs-literal">true</span>;
-      display.<span class="hljs-built_in">clearDisplay</span>();
-      display.<span class="hljs-built_in">setTextColor</span>(SSD1306_WHITE);
-      display.<span class="hljs-built_in">setTextSize</span>(<span class="hljs-number">1</span>);
-      display.<span class="hljs-built_in">setCursor</span>(<span class="hljs-number">0</span>, <span class="hljs-number">24</span>);
-      display.<span class="hljs-built_in">println</span>(<span class="hljs-string">"RogueAP Monitor Init"</span>);
-      display.<span class="hljs-built_in">display</span>();
-    } <span class="hljs-keyword">else</span> {
-      Serial.<span class="hljs-built_in">println</span>(<span class="hljs-string">"[OLED] SSD1306 allocation failed!"</span>);
-    }
-  } <span class="hljs-keyword">else</span> {
-    Serial.<span class="hljs-built_in">println</span>(<span class="hljs-string">"[OLED] No I2C OLED found at 0x3C or 0x3D!"</span>);
-  }
+  Serial.<span class="hljs-built_in">printf</span>(<span class="hljs-string">"[LED] Red (Threat)=GPIO %d, Green (Clear)=GPIO %d\n"</span>,
+                RED_LED_PIN, GREEN_LED_PIN);
 
   <span class="hljs-comment">// Start SoftAP on fixed Channel 6</span>
   WiFi.<span class="hljs-built_in">persistent</span>(<span class="hljs-literal">false</span>);
@@ -1784,11 +1643,6 @@ table tbody tr:nth-child(even) td {
 
   <span class="hljs-built_in">pruneAndExpire</span>(now);
   <span class="hljs-built_in">updateLed</span>(now);
-
-  <span class="hljs-keyword">if</span> (<span class="hljs-built_in">elapsedMs</span>(now, lastOledMs) &gt;= <span class="hljs-number">220</span>) {
-    lastOledMs = now;
-    <span class="hljs-built_in">updateOled</span>(now);
-  }
 
   <span class="hljs-keyword">if</span> (<span class="hljs-built_in">elapsedMs</span>(now, lastHealthLogMs) &gt;= <span class="hljs-number">2000</span>) {
     lastHealthLogMs = now;
@@ -1982,140 +1836,47 @@ setInterval(poll,800);
 &lt;/html&gt;)rawliteral"</span>;
 </code></pre>
 <hr>
-<h2 id="6-what-you-see-on-the-i2c-oled">6. What You See on the I2C OLED</h2>
-<p>The small 0.96-inch OLED (<code>128x64</code> pixels) gives you instant feedback without needing to pull out your phone. When you first power on ESP#2, it briefly flashes <code>RogueAP Monitor Init</code> while setting up Wi-Fi and the serial link. After that, the screen refreshes roughly 4 to 5 times every second (every <code>220 ms</code>) using large <code>2x</code> text so you can read it easily from arm's length.</p>
-<p>Depending on what is happening, the OLED automatically switches between <strong>three screens</strong>:</p>
-<h3 id="61-screen-1-learning-mode-screen-first-30-seconds">6.1 Screen 1: Learning Mode Screen (First 30 Seconds)</h3>
-<p>When ESP#2 turns on (or whenever you press the <code>BOOT</code> button or click Re-Learn on the web page), the OLED displays:</p>
-<pre><code class="hljs language-text">SCAN BASE
-LEFT: 24s
-APs:   7
-[##########......]
-</code></pre>
-<ul>
-<li><strong><code>SCAN BASE</code></strong>: Short for <strong>"Scanning Baseline."</strong> This tells you the detector is busy learning the normal Wi-Fi routers in your current room.</li>
-<li><strong><code>LEFT: XXs</code></strong>: A countdown timer showing how many seconds are left in the 30-second learning scan (<code>30s</code> down to <code>0s</code>).</li>
-<li><strong><code>APs: XX</code></strong>: The number of unique Wi-Fi routers (Access Points) saved into the trusted list so far (up to <code>64</code>; hidden networks without a visible name are skipped during baseline learning).</li>
-<li><strong>Bottom Progress Bar</strong>: Fills steadily from left to right as the 30-second scan finishes.</li>
-</ul>
-<h3 id="62-screen-2-normal-monitoring-screen-when-airwaves-are-safe">6.2 Screen 2: Normal Monitoring Screen (When Airwaves Are Safe)</h3>
-<p>Once learning finishes and no attacks are detected, the OLED switches to the everyday monitoring screen:</p>
-<pre><code class="hljs language-text">CLEAN          (o)
-------------------
-AP: 9 T: 7
-CH:06 D:0
-</code></pre>
-<p>Here is what every label and symbol on this screen means:</p>
-<ul>
-<li><strong><code>CLEAN</code></strong> (or <strong><code>UART LOST</code></strong>):<ul>
-<li><strong><code>CLEAN</code></strong> means the airwaves look safe right now (no Evil Twin, no Deauth Flood, and no suspiciously close unknown hotspot).</li>
-<li><strong><code>UART LOST</code></strong> replaces <code>CLEAN</code> if ESP#2 has not heard a valid message from ESP#1 for <code>3.5 seconds</code> (for example, if a wire between <code>GPIO 16</code> and <code>GPIO 17</code> came loose or ESP#1 is unpowered).</li>
-</ul>
-</li>
-<li><strong>Blinking Dot <code>(o)</code> (top-right corner)</strong>: Flashes on and off every <code>0.5 seconds</code> while ESP#1 is connected. Think of it as a "live heartbeat" showing that the screen is alive and receiving fresh scan data.</li>
-<li><strong><code>AP</code></strong> (for example, <code>AP: 9</code>): Stands for <strong>Access Points (Visible Routers)</strong>. It counts how many Wi-Fi routers ESP#1 heard nearby within the last 8 seconds.</li>
-<li><strong><code>T</code></strong> (for example, <code>T: 7</code>): Stands for <strong>Trusted</strong>. It counts how many of those currently visible routers (<code>AP</code>) match your trusted baseline list (or were manually approved with the <code>Trust AP</code> button). For example, <code>AP: 9 T: 7</code> means 9 routers are currently in range: 7 are trusted routers from your room, and 2 are ordinary neighbor routers far enough away not to trigger an alert.</li>
-<li><strong><code>CH</code></strong> (for example, <code>CH:06</code>): Stands for <strong>Wi-Fi Channel</strong> (<code>01</code> to <code>13</code>). It shows which 2.4 GHz channel <strong>ESP#1</strong> reported in its latest heartbeat as it sweeps through all 13 channels.</li>
-<li><strong><code>D</code></strong> (for example, <code>D:0</code>): Stands for <strong>Deauth Rate (Disconnect Packets per Second)</strong>. It shows how many forced-disconnect packets were spotted in the last 1 second. Normally this stays at <code>0</code> (or occasionally <code>1</code> or <code>2</code> during normal device disconnects); if it jumps above <code>10</code>, the screen immediately switches to the Threat Alert screen.</li>
-</ul>
-<h3 id="63-screen-3-threat-alert-screen-when-an-attack-happens">6.3 Screen 3: Threat Alert Screen (When an Attack Happens)</h3>
-<p>As soon as an attack or rogue hotspot is spotted, the OLED switches to a high-contrast alert screen (if multiple threats happen together, it automatically shows the one with the strongest signal):</p>
-<pre><code class="hljs language-text">[  EVIL TWIN!   ]
-CampusWiFi
-C06  -42dBm
-[############....]
-</code></pre>
-<ul>
-<li><strong>Top White Highlight Banner</strong> (dark letters on a bright white bar so you notice it right away):<ul>
-<li><strong><code>EVIL TWIN!</code></strong>: A copycat hotspot is pretending to be one of your trusted Wi-Fi names (using an unrecognized MAC address, weaker/open password security, or a sudden channel change).</li>
-<li><strong><code>DEAUTH FLD</code></strong>: Short for <strong>"Deauth Flood"</strong> (shortened to fit neatly on the screen). More than 10 disconnect packets per second are flooding the air.</li>
-<li><strong><code>CLOSE AP!</code></strong>: Short for <strong>"Close Unknown AP."</strong> An unfamiliar Wi-Fi hotspot with a very strong signal (<code>stronger than -50 dBm</code>) appeared close by.</li>
-</ul>
-</li>
-<li><strong>Second Line (Flips Every 2.5 Seconds Between Name &amp; MAC)</strong>: Because the small OLED cannot fit both a full Wi-Fi name and a MAC address at once in large letters, this line alternates every <code>2.5 seconds</code> between:<ul>
-<li><strong>Wi-Fi Name (SSID)</strong>: The first 10 characters of the network name (<code>&lt;HIDDEN&gt;</code> if hidden, or <code>802.11 MGM</code> during a deauth flood), and</li>
-<li><strong><code>..XX:XX:XX</code></strong>: The <strong>last 3 pairs of hex digits (last 8 characters) of the device's MAC address (<code>BSSID</code>)</strong>, with <code>..</code> in front to show the beginning was trimmed so you can identify the exact rogue hardware.</li>
-</ul>
-</li>
-<li><strong><code>CXX -YYdBm</code> (Third Line, for example <code>C06 -42dBm</code>)</strong>:<ul>
-<li><strong><code>C</code></strong> + channel number (e.g., <code>C06</code>): Short for <strong>Channel</strong> (<code>01</code> to <code>13</code>), telling you which Wi-Fi channel the threat is using.</li>
-<li><strong><code>-YYdBm</code></strong> (e.g., <code>-42dBm</code>): Live <strong>signal strength (RSSI)</strong> measured in <code>dBm</code>. Remember that because <code>dBm</code> values are negative, <strong>numbers closer to <code>0</code> mean a stronger signal and a physically closer device</strong> (<code>-80 dBm</code> is weak/far away, <code>-60 dBm</code> is medium range, and <code>-40 dBm</code> or <code>-35 dBm</code> means the transmitter is right next to you).</li>
-</ul>
-</li>
-<li><strong>Bottom Signal Tracker Bar</strong>: A live "warmer/colder" meter spanning <code>-90 dBm</code> (empty bar, far away) to <code>-30 dBm</code> (full bar, right beside you). Walking around while watching this bar fill up (alongside the faster-blinking LED) helps you pinpoint where a hidden hotspot is located.</li>
-</ul>
-<h3 id="64-quick-cheat-sheet-of-oled-labels">6.4 Quick Cheat-Sheet of OLED Labels</h3>
+<h2 id="6-status-leds--onboard-indicators">6. Status LEDs &amp; Onboard Indicators</h2>
+<p>ESP#2 uses two external status LEDs (<strong>Red on <code>GPIO 18</code></strong> and <strong>Green on <code>GPIO 19</code></strong>) alongside the <strong>onboard blue LED (<code>GPIO 2</code>)</strong> to give you instant room-level feedback without needing to open your phone.</p>
+<h3 id="61-led-behavior-by-system-state">6.1 LED Behavior by System State</h3>
 <table>
 <thead>
 <tr>
-<th align="left">Label on Screen</th>
-<th align="left">What It Means</th>
+<th align="left">System State</th>
+<th align="left">Green LED (<code>GPIO 19</code> / <code>D19</code>)</th>
+<th align="left">Red LED (<code>GPIO 18</code> / <code>D18</code>)</th>
+<th align="left">Onboard Blue LED (<code>GPIO 2</code>)</th>
 </tr>
 </thead>
 <tbody><tr>
-<td align="left" data-label="Label on Screen"><code>SCAN BASE</code></td>
-<td align="left" data-label="What It Means">Scanning Baseline (first 30 seconds memorizing normal routers)</td>
+<td align="left" data-label="System State"><strong>Learning Mode (First 30s)</strong></td>
+<td align="left" data-label="Green LED (D19)">Blinks at <code>1 Hz</code> (500 ms ON / 500 ms OFF)</td>
+<td align="left" data-label="Red LED (D18)">OFF</td>
+<td align="left" data-label="Onboard Blue LED (GPIO 2)">Smooth breathing fade (2s cycle)</td>
 </tr>
 <tr>
-<td align="left" data-label="Label on Screen"><code>LEFT: XXs</code></td>
-<td align="left" data-label="What It Means">Seconds remaining before learning mode finishes</td>
+<td align="left" data-label="System State"><strong>Clean Monitoring</strong></td>
+<td align="left" data-label="Green LED (D19)"><strong>Solid ON</strong></td>
+<td align="left" data-label="Red LED (D18)">OFF</td>
+<td align="left" data-label="Onboard Blue LED (GPIO 2)">Brief heartbeat blip every 3s</td>
 </tr>
 <tr>
-<td align="left" data-label="Label on Screen"><code>APs: XX</code></td>
-<td align="left" data-label="What It Means">Total trusted routers saved to the baseline list so far</td>
-</tr>
-<tr>
-<td align="left" data-label="Label on Screen"><code>CLEAN</code></td>
-<td align="left" data-label="What It Means">Monitoring normally; no active threats right now</td>
-</tr>
-<tr>
-<td align="left" data-label="Label on Screen"><code>UART LOST</code></td>
-<td align="left" data-label="What It Means">No data from ESP#1 for 3.5s (check the <code>GPIO 16</code>/<code>17</code> wires or ESP#1 power)</td>
-</tr>
-<tr>
-<td align="left" data-label="Label on Screen">Blinking dot <code>(o)</code></td>
-<td align="left" data-label="What It Means">Live heartbeat confirming ESP#1 is sending updates and screen is updating</td>
-</tr>
-<tr>
-<td align="left" data-label="Label on Screen"><code>AP</code></td>
-<td align="left" data-label="What It Means">Visible Access Points (total Wi-Fi routers heard in the last 8 seconds)</td>
-</tr>
-<tr>
-<td align="left" data-label="Label on Screen"><code>T</code></td>
-<td align="left" data-label="What It Means">Trusted routers among the visible <code>AP</code> count</td>
-</tr>
-<tr>
-<td align="left" data-label="Label on Screen"><code>CH</code> / <code>C</code></td>
-<td align="left" data-label="What It Means">Current 2.4 GHz Wi-Fi channel (<code>01</code> to <code>13</code>)</td>
-</tr>
-<tr>
-<td align="left" data-label="Label on Screen"><code>D</code></td>
-<td align="left" data-label="What It Means">Deauth rate (disconnect packets seen in the last 1 second)</td>
-</tr>
-<tr>
-<td align="left" data-label="Label on Screen"><code>EVIL TWIN!</code></td>
-<td align="left" data-label="What It Means">Alert: fake router copying a trusted Wi-Fi name, dropping security, or jumping channels</td>
-</tr>
-<tr>
-<td align="left" data-label="Label on Screen"><code>DEAUTH FLD</code></td>
-<td align="left" data-label="What It Means">Alert: Deauth Flood (more than 10 disconnect packets/second)</td>
-</tr>
-<tr>
-<td align="left" data-label="Label on Screen"><code>CLOSE AP!</code></td>
-<td align="left" data-label="What It Means">Alert: unfamiliar Wi-Fi hotspot transmitting very close by (<code>&gt; -50 dBm</code>)</td>
-</tr>
-<tr>
-<td align="left" data-label="Label on Screen"><code>..XX:XX:XX</code></td>
-<td align="left" data-label="What It Means">Last 8 characters of the suspicious router's MAC address (<code>BSSID</code>)</td>
-</tr>
-<tr>
-<td align="left" data-label="Label on Screen"><code>-YYdBm</code></td>
-<td align="left" data-label="What It Means">Signal strength (closer to <code>0</code> means stronger and physically closer)</td>
+<td align="left" data-label="System State"><strong>Active Threat Detected</strong></td>
+<td align="left" data-label="Green LED (D19)">OFF</td>
+<td align="left" data-label="Red LED (D18)"><strong>Solid ON</strong></td>
+<td align="left" data-label="Onboard Blue LED (GPIO 2)">Proximity strobe (2 Hz at <code>-75 dBm</code> up to 10 Hz above <code>-45 dBm</code>)</td>
 </tr>
 </tbody></table>
+<h3 id="62-what-triggers-the-red-threat-led">6.2 What Triggers the Red Threat LED</h3>
+<ul>
+<li><strong>Evil Twin (<code>EVIL TWIN!</code>)</strong>: A copycat hotspot broadcasts a trusted Wi-Fi name (SSID) from an unrecognized MAC address, drops down to weaker/open security, or jumps to an unexpected channel.</li>
+<li><strong>Deauth Flood (<code>DEAUTH FLOOD!</code>)</strong>: More than <code>10</code> forced-disconnect frames per second are detected in the air.</li>
+<li><strong>Close Unknown Hotspot (<code>CLOSE UNKNOWN!</code>)</strong>: An unfamiliar Wi-Fi hotspot appears nearby with a strong signal (<code>RSSI &gt; -50 dBm</code>).</li>
+</ul>
+<p>Once a rogue hotspot disappears for <code>4 seconds</code> (or a deauth flood stops for <code>5 seconds</code>), the Red LED turns OFF and the Green LED returns to solid ON automatically. You can also inspect the exact SSID, BSSID, channel, and RSSI on the <code>RogueAP-Monitor</code> web dashboard (<code>http://192.168.4.1/</code>) or by typing <code>LIST</code> in the USB Serial Monitor at <code>115200</code> baud.</p>
 <hr>
 <h2 id="7-web-interface-description">7. Web Interface Description</h2>
-<p><strong>ESP#2 (Micro-USB)</strong> creates its own Wi-Fi network and serves a complete dark-themed web dashboard stored right inside its flash memory. Because everything (HTML, CSS, and JavaScript) lives directly on the ESP32, the web interface loads quickly with zero internet connection needed.</p>
+<p><strong>ESP#2 (Left Board)</strong> creates its own Wi-Fi network and serves a complete dark-themed web dashboard stored right inside its flash memory. Because everything (HTML, CSS, and JavaScript) lives directly on the ESP32, the web interface loads quickly with zero internet connection needed.</p>
 <h3 id="71-how-to-connect">7.1 How to Connect</h3>
 <ul>
 <li><strong>Wi-Fi Name (SSID)</strong>: <code>RogueAP-Monitor</code></li>
@@ -2188,8 +1949,8 @@ C06  -42dBm
 </tbody></table>
 <hr>
 <h2 id="8-conclusion">8. Conclusion</h2>
-<p><strong>RogueAP Monitor</strong> is a practical, beginner-friendly yet genuinely capable Wi-Fi security project built with affordable off-the-shelf hardware. By splitting the work across <strong>ESP#1 (USB Type-C)</strong> for nonstop 13-channel scanning and <strong>ESP#2 (Micro-USB)</strong> for threat analysis, OLED display output, proximity LED blinking, and hosting the <code>RogueAP-Monitor</code> web dashboard, the project avoids the wireless drops and missed packets that happen when trying to squeeze everything onto a single ESP32.</p>
-<p>Adding the <strong><code>10 uF</code> capacitor</strong> across ESP#2 <code>3V3</code> and <code>GND</code> and the <strong><code>47 nF</code> capacitor</strong> across the OLED <code>VCC</code> and <code>GND</code> keeps power stable and screen communication clean even during busy Wi-Fi activity. Together, the OLED screen, faster-blinking proximity LED, and offline browser dashboard make it easy for any student to understand, demonstrate, and expand. Possible next steps for extending this project include saving the trusted Wi-Fi list in permanent flash memory so it survives power loss, adding a small buzzer for sound alerts, or logging captured alerts to a microSD card.</p>
+<p><strong>RogueAP Monitor</strong> is a practical, beginner-friendly yet genuinely capable Wi-Fi security project built with affordable off-the-shelf hardware. By splitting the work across <strong>ESP#1 (Right Board)</strong> for nonstop 13-channel scanning and <strong>ESP#2 (Left Board)</strong> for threat analysis, Red/Green status LED output, proximity LED blinking, and hosting the <code>RogueAP-Monitor</code> web dashboard, the project avoids the wireless drops and missed packets that happen when trying to squeeze everything onto a single ESP32.</p>
+<p>Adding the <strong><code>10 uF</code> capacitor</strong> across ESP#2 <code>3V3</code> and <code>GND</code> keeps power stable even during busy Wi-Fi activity. Together, the Red/Green status LEDs, faster-blinking proximity LED, and offline browser dashboard make it easy for any student to understand, demonstrate, and expand. Possible next steps for extending this project include saving the trusted Wi-Fi list in permanent flash memory so it survives power loss, adding a small buzzer for sound alerts, or logging captured alerts to a microSD card.</p>
 
 </main>
 
